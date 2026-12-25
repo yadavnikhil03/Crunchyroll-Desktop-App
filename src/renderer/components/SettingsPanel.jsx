@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import iconUrl from "../../../assets/icon-128.png";
+import Snow from "./Snow";
 
 const ANIMATION_MS = 200;
 
@@ -21,7 +22,7 @@ const styles = {
     width: 380,
     display: "flex",
     flexDirection: "column",
-    background: "linear-gradient(180deg, #161616 0%, #0a0a0a 100%)",
+    background: "var(--panel-bg)",
     borderLeft: "1px solid var(--color-hairline)",
     boxShadow: "var(--shadow-panel)",
     transition: `transform ${ANIMATION_MS}ms cubic-bezier(0.16, 1, 0.3, 1)`,
@@ -33,6 +34,8 @@ const styles = {
     display: "flex",
     alignItems: "center",
     padding: "32px 28px 24px",
+    position: "relative",
+    isolation: "isolate",
     borderBottom: "1px solid var(--color-hairline)",
   },
   headerIcon: {
@@ -141,6 +144,79 @@ const styles = {
     boxShadow: on ? "0 2px 6px rgba(244, 117, 33, 0.4)" : "0 2px 4px rgba(0,0,0,0.3)",
     transition: "left 300ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 300ms",
   }),
+  option: (selected) => ({
+    display: "flex",
+    alignItems: "flex-start",
+    gap: 12,
+    width: "100%",
+    padding: "12px 16px",
+    textAlign: "left",
+    cursor: "pointer",
+    color: "var(--color-label)",
+    background: selected ? "rgba(244, 117, 33, 0.12)" : "transparent",
+    border: "none",
+    borderRadius: 9,
+    transition: "background 200ms ease",
+  }),
+  optionDot: (selected) => ({
+    width: 16,
+    height: 16,
+    marginTop: 2,
+    flexShrink: 0,
+    borderRadius: "50%",
+    boxSizing: "border-box",
+    border: selected
+      ? "5px solid #F47521"
+      : "1.5px solid var(--color-tertiary)",
+  }),
+  optionTitle: { display: "block", fontSize: 14, fontWeight: 500 },
+  hint: {
+    display: "block",
+    marginTop: 3,
+    fontSize: 12,
+    lineHeight: 1.45,
+    color: "var(--color-secondary)",
+  },
+  group: {
+    padding: 4,
+    background: "var(--color-fill)",
+    border: "1px solid var(--color-hairline)",
+    borderRadius: "var(--radius-row)",
+  },
+  segments: {
+    display: "grid",
+    gridTemplateColumns: "repeat(4, 1fr)",
+    gap: 4,
+  },
+  segment: (selected) => ({
+    padding: "8px 0",
+    fontSize: 13,
+    fontWeight: 500,
+    cursor: "pointer",
+    border: "none",
+    borderRadius: 9,
+    color: selected ? "#fff" : "var(--color-secondary)",
+    background: selected ? "rgba(244, 117, 33, 0.85)" : "transparent",
+    transition: "background 200ms ease, color 200ms ease",
+  }),
+  subLabel: {
+    margin: "18px 0 8px",
+    fontSize: 13,
+    fontWeight: 500,
+    color: "var(--color-label)",
+  },
+  restart: {
+    width: "100%",
+    marginTop: 10,
+    padding: "11px 0",
+    fontSize: 13,
+    fontWeight: 600,
+    color: "#1a0c02",
+    background: "#F47521",
+    border: "none",
+    borderRadius: "var(--radius-row)",
+    cursor: "pointer",
+  },
   footer: {
     padding: "24px 28px",
     borderTop: "1px solid var(--color-hairline)",
@@ -196,7 +272,7 @@ const rowHover = hoverHandlers(
   },
 );
 
-function GpuIcon() {
+function SnowflakeIcon() {
   return (
     <svg
       width="22"
@@ -208,16 +284,13 @@ function GpuIcon() {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-      <rect x="4" y="4" width="16" height="16" rx="2" />
-      <rect x="9" y="9" width="6" height="6" rx="1" />
-      <line x1="9" y1="1" x2="9" y2="4" />
-      <line x1="15" y1="1" x2="15" y2="4" />
-      <line x1="9" y1="20" x2="9" y2="23" />
-      <line x1="15" y1="20" x2="15" y2="23" />
-      <line x1="20" y1="9" x2="23" y2="9" />
-      <line x1="20" y1="14" x2="23" y2="14" />
-      <line x1="1" y1="9" x2="4" y2="9" />
-      <line x1="1" y1="14" x2="4" y2="14" />
+      {[0, 60, 120].map((angle) => (
+        <path
+          key={angle}
+          transform={`rotate(${angle} 12 12)`}
+          d="M12 2v20M9.5 4 12 6.5 14.5 4M9.5 20l2.5-2.5 2.5 2.5"
+        />
+      ))}
     </svg>
   );
 }
@@ -337,49 +410,184 @@ function CloseIcon() {
   );
 }
 
-export default function SettingsPanel({ open, onClose }) {
-  const [hardwareAccel, setHardwareAccel] = useState(true);
+const GRAPHICS_MODES = [
+  {
+    id: "auto",
+    title: "Automatic",
+    hint: "Windows picks the GPU. Effects adjust to what it can handle.",
+  },
+  {
+    id: "performance",
+    title: "Best quality",
+    hint: "Uses the dedicated graphics card when there is one.",
+  },
+  {
+    id: "efficiency",
+    title: "Battery saver",
+    hint: "Uses integrated graphics, with snow and automatic effects off.",
+  },
+  {
+    id: "compatibility",
+    title: "Compatibility",
+    hint: "No GPU. Fixes black screens in Discord screen share and driver problems.",
+  },
+];
+
+const PICTURE_MODES = [
+  { id: "auto", title: "Auto" },
+  { id: "off", title: "Off" },
+  { id: "vivid", title: "Vivid" },
+  { id: "sharp", title: "Sharp" },
+];
+
+const PICTURE_HINTS = {
+  off: "Video is shown exactly as Crunchyroll sends it.",
+  vivid: "Slightly richer colour and contrast. Light on any GPU.",
+  sharp: "Sharper lines plus richer colour. Best on a dedicated GPU.",
+};
+
+const ACCENT = "#F47521";
+const OK = "#34d399";
+const MUTED = "var(--color-secondary)";
+
+function gpuLabel({ activeMode, gpu }) {
+  if (activeMode === "compatibility") return "Running without a GPU";
+  if (gpu.tier === "unknown") return "Detecting your GPU...";
+  if (gpu.tier === "software") return "No usable GPU found";
+  return `Running on ${gpu.name || "your GPU"}`;
+}
+
+function updateLabel({ status, percent, version, error }) {
+  switch (status) {
+    case "checking":
+      return "Checking for updates...";
+    case "downloading":
+      return `Downloading ${version}... ${percent}%`;
+    case "downloaded":
+      return `Restart to install ${version}`;
+    case "up-to-date":
+      return "You're up to date";
+    case "unavailable":
+      return "Updates only work in the installed app";
+    case "error":
+      return /\b404\b/.test(error)
+        ? "Update files are missing from the release"
+        : "Couldn't check for updates. Try again.";
+    default:
+      return "Check for updates";
+  }
+}
+
+function ToggleRow({ icon, label, on, onChange, color = ACCENT, gap }) {
+  return (
+    <div
+      style={gap ? { ...styles.row, ...styles.rowGap } : styles.row}
+      onClick={() => onChange(!on)}
+      {...rowHover}
+    >
+      <div style={{ color: on ? color : MUTED, flexShrink: 0 }}>{icon}</div>
+      <span style={{ flex: 1 }}>{label}</span>
+      <button
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
+        style={styles.toggleTrack(on)}
+      >
+        <div style={styles.toggleThumb(on)} />
+      </button>
+    </div>
+  );
+}
+
+function ActionRow({ icon, label, color = MUTED, busy, onClick, gap }) {
+  return (
+    <button
+      style={{
+        ...styles.row,
+        ...(gap ? styles.rowGap : null),
+        opacity: busy ? 0.6 : 1,
+      }}
+      disabled={busy}
+      onClick={onClick}
+      {...rowHover}
+    >
+      <div style={{ color, flexShrink: 0, transition: "color 300ms" }}>
+        {icon}
+      </div>
+      <span style={{ flex: 1 }}>{label}</span>
+      <ChevronIcon />
+    </button>
+  );
+}
+
+// Runs a clear operation and reports its result for a few seconds.
+function useClearAction(run) {
+  const [status, setStatus] = useState("idle");
+  const timerRef = useRef(null);
+  useEffect(() => () => clearTimeout(timerRef.current), []);
+
+  const show = useCallback((next) => {
+    clearTimeout(timerRef.current);
+    setStatus(next);
+    timerRef.current = setTimeout(() => setStatus("idle"), 4000);
+  }, []);
+
+  const start = useCallback(async () => {
+    clearTimeout(timerRef.current);
+    setStatus("busy");
+    const ok = await run().catch(() => false);
+    show(ok ? "done" : "failed");
+  }, [run, show]);
+
+  return { status, start, confirm: () => show("confirm") };
+}
+
+export default function SettingsPanel({
+  open,
+  onClose,
+  appearance,
+  onAppearanceChange,
+}) {
+  const [graphics, setGraphics] = useState(null);
   const [resumeSession, setResumeSession] = useState(false);
   const [discordEnabled, setDiscordEnabled] = useState(false);
   const [discordConfigured, setDiscordConfigured] = useState(false);
-  const [cacheClearing, setCacheClearing] = useState(false);
-  const [cacheCleared, setCacheCleared] = useState(false);
-  const [updateStatus, setUpdateStatus] = useState("idle");
+  const [update, setUpdate] = useState({ status: "idle" });
   const [version, setVersion] = useState("");
   const [mounted, setMounted] = useState(false);
   const [hidden, setHidden] = useState(true);
-  const closeTimerRef = useRef(null);
+  const cache = useClearAction(window.electronAPI.cache.clear);
+  const allData = useClearAction(window.electronAPI.cache.clearAll);
 
   useEffect(() => {
-    if (!open) return undefined;
-
-    setMounted(true);
-    clearTimeout(closeTimerRef.current);
-
-    window.electronAPI.settings.getHardwareAccel().then(setHardwareAccel);
-    window.electronAPI.settings.get("resumeSession").then((v) => setResumeSession(v ?? false));
-    window.electronAPI.discord.getEnabled().then(setDiscordEnabled);
-    window.electronAPI.app.getConfig().then((cfg) => {
+    const api = window.electronAPI;
+    api.graphics.getState().then(setGraphics);
+    api.app.getUpdateState().then(setUpdate);
+    api.settings.get("resumeSession").then((v) => setResumeSession(v ?? false));
+    api.discord.getEnabled().then(setDiscordEnabled);
+    api.app.getConfig().then((cfg) => {
       setVersion(cfg.version);
       setDiscordConfigured(cfg.discordConfigured);
     });
-    setCacheCleared(false);
-
-    const frame = requestAnimationFrame(() => {
-      requestAnimationFrame(() => setHidden(false));
-    });
-
-    return () => cancelAnimationFrame(frame);
-  }, [open]);
+    const unsubs = [
+      api.graphics.onChange(setGraphics),
+      api.app.onUpdateState(setUpdate),
+    ];
+    return () => unsubs.forEach((unsub) => unsub());
+  }, []);
 
   useEffect(() => {
-    if (open || !mounted) return undefined;
-
+    if (open) {
+      setMounted(true);
+      let frame = requestAnimationFrame(() => {
+        frame = requestAnimationFrame(() => setHidden(false));
+      });
+      return () => cancelAnimationFrame(frame);
+    }
     setHidden(true);
-    closeTimerRef.current = setTimeout(() => setMounted(false), ANIMATION_MS);
-
-    return () => clearTimeout(closeTimerRef.current);
-  }, [open, mounted]);
+    const timer = setTimeout(() => setMounted(false), ANIMATION_MS);
+    return () => clearTimeout(timer);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -392,76 +600,66 @@ export default function SettingsPanel({ open, onClose }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose]);
 
-  const handleToggle = useCallback(async (enabled) => {
-    setHardwareAccel(enabled);
-    await window.electronAPI.settings.setHardwareAccel(enabled);
-    await window.electronAPI.app.restart();
-  }, []);
+  const setMode = (mode) =>
+    window.electronAPI.graphics.setMode(mode).then(setGraphics);
+  const setPicture = (picture) =>
+    window.electronAPI.graphics.setPicture(picture).then(setGraphics);
+  const setLook = (key, enabled) =>
+    window.electronAPI.appearance.set(key, enabled).then(onAppearanceChange);
 
-  const handleResumeSessionToggle = useCallback(async (enabled) => {
+  const toggleResume = (enabled) => {
     setResumeSession(enabled);
-    await window.electronAPI.settings.set("resumeSession", enabled);
-  }, []);
+    window.electronAPI.settings.set("resumeSession", enabled);
+  };
 
-  const handleDiscordToggle = useCallback(async (enabled) => {
+  const toggleDiscord = (enabled) => {
     setDiscordEnabled(enabled);
-    await window.electronAPI.discord.setEnabled(enabled);
-  }, []);
+    window.electronAPI.discord.setEnabled(enabled);
+  };
 
-  const handleClearCache = useCallback(async () => {
-    setCacheClearing(true);
-    setCacheCleared(false);
-    try {
-      await window.electronAPI.cache.clear();
-      setCacheCleared(true);
-      setTimeout(() => setCacheCleared(false), 3000);
-    } finally {
-      setCacheClearing(false);
+  const handleUpdate = () => {
+    if (update.status === "downloaded") {
+      window.electronAPI.app.installUpdate();
+    } else {
+      window.electronAPI.app.checkForUpdates().then(setUpdate);
     }
-  }, []);
+  };
 
-  const handleCheckUpdate = useCallback(async () => {
-    if (updateStatus === "checking") return;
-    setUpdateStatus("checking");
-    try {
-      const res = await window.electronAPI.app.checkForUpdates();
-      if (res?.status === "error") {
-        setUpdateStatus(`error: ${res.error}`);
-      } else {
-        setUpdateStatus(res?.status || "error");
-      }
-      setTimeout(() => setUpdateStatus("idle"), 5000);
-    } catch (err) {
-      setUpdateStatus(`error: ${err.message || "Unknown error"}`);
-      setTimeout(() => setUpdateStatus("idle"), 5000);
-    }
-  }, [updateStatus]);
-
-  const openRepo = useCallback(() => {
+  const openRepo = () =>
     window.electronAPI.shell.openExternal(
       "https://github.com/yadavnikhil03/Crunchyroll-Desktop-App",
     );
-  }, []);
 
-  if (!mounted) return null;
+  if (!mounted || !graphics) return null;
+
+  const { gpu, mode, activeMode, picture, resolvedPicture } = graphics;
+  const unusedCard =
+    activeMode !== "performance" &&
+    mode !== "performance" &&
+    gpu.discreteName &&
+    gpu.discreteName !== gpu.name;
 
   return (
     <>
       <div style={styles.overlay(hidden)} onClick={onClose} />
 
-      <div style={styles.panel(hidden)}>
+      <div style={styles.panel(hidden)} role="dialog" aria-label="Settings">
         <div style={styles.header}>
+          {appearance.snowActive && <Snow minFlakes={22} opacity={0.6} />}
           <div style={styles.headerIcon}>
             <img src={iconUrl} alt="" style={styles.headerIconImg} />
           </div>
           <div>
             <div style={styles.headerTitle}>Settings</div>
-            <div style={styles.headerSubtitle}>Crunchyroll-Desktop-App</div>
+            <div style={styles.headerSubtitle}>
+              {appearance.winter ? "Winter update" : "Crunchyroll-Desktop-App"}
+            </div>
           </div>
           <button
             style={styles.closeBtn}
             onClick={onClose}
             title="Close"
+            aria-label="Close"
             {...iconHover}
           >
             <CloseIcon />
@@ -470,162 +668,179 @@ export default function SettingsPanel({ open, onClose }) {
 
         <div style={styles.body}>
           <div style={styles.section}>
-            <div style={styles.sectionLabel}>Performance</div>
+            <div style={styles.sectionLabel}>Graphics</div>
 
-            <div style={styles.row} {...rowHover}>
-              <div
-                style={{
-                  color: hardwareAccel ? "#F47521" : "var(--color-secondary)",
-                  flexShrink: 0,
-                }}
-              >
-                <GpuIcon />
-              </div>
-              <span
-                style={{
-                  flex: 1,
-                  fontSize: 14,
-                  fontWeight: 500,
-                  color: "var(--color-label)",
-                }}
-              >
-                Hardware Acceleration
-              </span>
-              <button
-                style={styles.toggleTrack(hardwareAccel)}
-                onClick={() => handleToggle(!hardwareAccel)}
-                title="Changing this restarts the app"
-              >
-                <div style={styles.toggleThumb(hardwareAccel)} />
-              </button>
+            <div style={styles.group} role="radiogroup" aria-label="Graphics">
+              {GRAPHICS_MODES.map(({ id, title, hint }) => (
+                <button
+                  key={id}
+                  role="radio"
+                  aria-checked={mode === id}
+                  style={styles.option(mode === id)}
+                  onClick={() => setMode(id)}
+                >
+                  <span style={styles.optionDot(mode === id)} />
+                  <span>
+                    <span style={styles.optionTitle}>{title}</span>
+                    <span style={styles.hint}>{hint}</span>
+                  </span>
+                </button>
+              ))}
             </div>
+
+            {mode !== activeMode && (
+              <button
+                style={styles.restart}
+                onClick={() => window.electronAPI.app.restart()}
+              >
+                Restart to apply
+              </button>
+            )}
+
+            <span style={{ ...styles.hint, marginTop: 10 }}>
+              {gpuLabel(graphics)}
+              {unusedCard && `. Choose Best quality to use ${gpu.discreteName}.`}
+            </span>
+
+            <div style={styles.subLabel}>Picture enhancement</div>
+            <div
+              style={{ ...styles.group, ...styles.segments }}
+              role="radiogroup"
+              aria-label="Picture enhancement"
+            >
+              {PICTURE_MODES.map(({ id, title }) => (
+                <button
+                  key={id}
+                  role="radio"
+                  aria-checked={picture === id}
+                  style={styles.segment(picture === id)}
+                  onClick={() => setPicture(id)}
+                >
+                  {title}
+                </button>
+              ))}
+            </div>
+            <span style={{ ...styles.hint, marginTop: 8 }}>
+              {picture === "auto" &&
+                `Using ${resolvedPicture} on this PC, and less if video starts dropping frames. `}
+              {PICTURE_HINTS[resolvedPicture]}
+            </span>
+          </div>
+
+          <div style={styles.section}>
+            <div style={styles.sectionLabel}>Winter</div>
+            <ToggleRow
+              icon={<SnowflakeIcon />}
+              label="Winter theme"
+              color="#9fd4ff"
+              on={appearance.winter}
+              onChange={(on) => setLook("winterTheme", on)}
+            />
+            {appearance.winter && (
+              <ToggleRow
+                gap
+                icon={<SnowflakeIcon />}
+                label="Snowfall while browsing"
+                color="#9fd4ff"
+                on={appearance.snowfall}
+                onChange={(on) => setLook("snowfall", on)}
+              />
+            )}
+            {appearance.winter &&
+              !appearance.snowfall &&
+              appearance.reducedMotion && (
+                <span style={{ ...styles.hint, marginTop: 8 }}>
+                  Off because animations are turned off in Windows. You can
+                  still turn it on here.
+                </span>
+              )}
+            {appearance.winter &&
+              appearance.snowfall &&
+              !appearance.snowActive && (
+                <span style={{ ...styles.hint, marginTop: 8 }}>
+                  Snow is paused in this graphics mode to save power.
+                </span>
+              )}
           </div>
 
           <div style={styles.section}>
             <div style={styles.sectionLabel}>Behavior</div>
-
-            <div style={styles.row} {...rowHover}>
-              <div
-                style={{
-                  color: resumeSession ? "#F47521" : "var(--color-secondary)",
-                  flexShrink: 0,
-                }}
-              >
-                <PlayIcon />
-              </div>
-              <span
-                style={{
-                  flex: 1,
-                  fontSize: 14,
-                  fontWeight: 500,
-                  color: "var(--color-label)",
-                }}
-              >
-                Resume Last Session
-              </span>
-              <button
-                style={styles.toggleTrack(resumeSession)}
-                onClick={() => handleResumeSessionToggle(!resumeSession)}
-              >
-                <div style={styles.toggleThumb(resumeSession)} />
-              </button>
-            </div>
-
+            <ToggleRow
+              icon={<PlayIcon />}
+              label="Resume last session"
+              on={resumeSession}
+              onChange={toggleResume}
+            />
             {discordConfigured && (
-              <div style={{ ...styles.row, ...styles.rowGap }} {...rowHover}>
-                <div
-                  style={{
-                    color: discordEnabled ? "#5865F2" : "var(--color-secondary)",
-                    flexShrink: 0,
-                  }}
-                >
-                  <DiscordIcon />
-                </div>
-                <span
-                  style={{
-                    flex: 1,
-                    fontSize: 14,
-                    fontWeight: 500,
-                    color: "var(--color-label)",
-                  }}
-                >
-                  Discord Rich Presence
-                </span>
-                <button
-                  style={styles.toggleTrack(discordEnabled)}
-                  onClick={() => handleDiscordToggle(!discordEnabled)}
-                >
-                  <div style={styles.toggleThumb(discordEnabled)} />
-                </button>
-              </div>
+              <ToggleRow
+                gap
+                icon={<DiscordIcon />}
+                label="Discord Rich Presence"
+                color="#5865F2"
+                on={discordEnabled}
+                onChange={toggleDiscord}
+              />
             )}
           </div>
 
           <div style={styles.section}>
             <div style={styles.sectionLabel}>Data</div>
-
-            <button
-              style={{
-                ...styles.row,
-                opacity: cacheClearing ? 0.6 : 1,
-                pointerEvents: cacheClearing ? "none" : "auto",
-              }}
-              onClick={handleClearCache}
-              {...rowHover}
-            >
-              <div
-                style={{
-                  color: cacheCleared ? "#34d399" : "var(--color-secondary)",
-                  flexShrink: 0,
-                  transition: "color 300ms",
-                }}
-              >
-                <TrashIcon />
-              </div>
-              <span style={{ flex: 1, fontSize: 14, fontWeight: 500 }}>
-                {cacheCleared ? "Cache Cleared!" : cacheClearing ? "Clearing..." : "Clear Browsing Data"}
-              </span>
-              <ChevronIcon />
-            </button>
+            <ActionRow
+              icon={<TrashIcon />}
+              color={cache.status === "done" ? OK : MUTED}
+              busy={cache.status === "busy"}
+              onClick={cache.start}
+              label={
+                {
+                  busy: "Clearing...",
+                  done: "Cache cleared",
+                  failed: "Couldn't clear the cache",
+                }[cache.status] || "Clear cache"
+              }
+            />
+            <ActionRow
+              gap
+              icon={<TrashIcon />}
+              color={
+                { done: OK, confirm: "#ef4444" }[allData.status] || MUTED
+              }
+              busy={allData.status === "busy"}
+              onClick={
+                allData.status === "confirm" ? allData.start : allData.confirm
+              }
+              label={
+                {
+                  busy: "Clearing...",
+                  done: "All data cleared",
+                  failed: "Couldn't clear the data",
+                  confirm: "Click again to sign out and clear",
+                }[allData.status] || "Sign out and clear all data"
+              }
+            />
           </div>
 
-          <div style={styles.section}>
+          <div style={{ ...styles.section, paddingBottom: 28 }}>
             <div style={styles.sectionLabel}>About</div>
-
-            <button
-              style={{
-                ...styles.row,
-                opacity: updateStatus === "checking" ? 0.6 : 1,
-                pointerEvents: updateStatus === "checking" ? "none" : "auto",
-              }}
-              onClick={handleCheckUpdate}
-              {...rowHover}
-            >
-              <div
-                style={{
-                  color: updateStatus === "up-to-date" ? "#34d399" : updateStatus === "available" ? "#F47521" : updateStatus === "error" ? "#ef4444" : "var(--color-secondary)",
-                  flexShrink: 0,
-                  transition: "color 300ms",
-                }}
-              >
-                <UpdateIcon />
-              </div>
-              <span style={{ flex: 1, fontSize: 14, fontWeight: 500 }}>
-                {updateStatus === "checking" ? "Checking for updates..." :
-                 updateStatus === "available" ? "Update available! Downloading..." :
-                 updateStatus === "up-to-date" ? "You're up to date!" :
-                 updateStatus.startsWith("error") ? updateStatus.replace("error:", "Error:").replace("error", "Error checking updates") :
-                 updateStatus === "unavailable" ? "Auto-updater unavailable" :
-                 "Check for Updates"}
-              </span>
-              <ChevronIcon />
-            </button>
-
-            <button style={{ ...styles.row, ...styles.rowGap }} onClick={openRepo} {...rowHover}>
-              <GitHubIcon />
-              <span style={{ flex: 1 }}>GitHub Repository</span>
-              <ChevronIcon />
-            </button>
+            <ActionRow
+              icon={<UpdateIcon />}
+              color={
+                {
+                  "up-to-date": OK,
+                  downloading: ACCENT,
+                  downloaded: ACCENT,
+                  error: "#ef4444",
+                }[update.status] || MUTED
+              }
+              busy={["checking", "downloading"].includes(update.status)}
+              onClick={handleUpdate}
+              label={updateLabel(update)}
+            />
+            <ActionRow
+              gap
+              icon={<GitHubIcon />}
+              label="GitHub repository"
+              onClick={openRepo}
+            />
           </div>
         </div>
 

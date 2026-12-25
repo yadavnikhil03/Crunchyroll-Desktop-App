@@ -1,4 +1,5 @@
 import { memo } from "react";
+import Snow from "./Snow";
 
 const styles = {
   bar: {
@@ -7,17 +8,19 @@ const styles = {
     justifyContent: "space-between",
     height: 48,
     flexShrink: 0,
-    background: "var(--color-chrome)",
+    background: "var(--chrome-bg)",
     boxShadow: "inset 0 -0.5px 0 rgb(255 255 255 / 0.06)",
     WebkitAppRegion: "drag",
     userSelect: "none",
     position: "relative",
+    isolation: "isolate",
   },
   left: {
     display: "flex",
     alignItems: "center",
     gap: 6,
     paddingLeft: 16,
+    position: "relative",
     WebkitAppRegion: "no-drag",
   },
   right: {
@@ -25,6 +28,7 @@ const styles = {
     alignItems: "center",
     gap: 8,
     paddingRight: 16,
+    position: "relative",
     WebkitAppRegion: "no-drag",
   },
   title: {
@@ -177,15 +181,16 @@ function CloseIcon() {
   );
 }
 
-function TitleBar({ windowState, onSettingsToggle }) {
+function TitleBar({ windowState, snow, onSettingsToggle }) {
   const isMaximized = windowState === "maximized";
 
   return (
     <div style={styles.bar}>
+      {snow && <Snow minFlakes={26} opacity={0.6} />}
       <div style={styles.left}>
         <button
           onClick={onSettingsToggle}
-          title="Settings"
+          title="Settings" aria-label="Settings"
           style={styles.button(true)}
           {...neutralHover}
         >
@@ -201,7 +206,7 @@ function TitleBar({ windowState, onSettingsToggle }) {
       <div style={styles.right}>
         <button
           onClick={() => window.electronAPI.window.minimize()}
-          title="Minimize"
+          title="Minimize" aria-label="Minimize"
           style={styles.button(false)}
           {...neutralHover}
         >
@@ -219,7 +224,7 @@ function TitleBar({ windowState, onSettingsToggle }) {
 
         <button
           onClick={() => window.electronAPI.window.close()}
-          title="Close"
+          title="Close" aria-label="Close"
           style={styles.button(false)}
           {...dangerHover}
         >

@@ -25,9 +25,11 @@ Are you looking for a dedicated **Crunchyroll desktop app** for Windows? This op
 ## Key Features
 - **Native Widevine DRM Playback:** Watch high-definition anime securely on your PC without DRM errors.
 - **Discord Rich Presence (RPC):** Show your friends exactly which anime and episode you are watching.
-- **Hardware Acceleration Control:** Optimize performance or disable acceleration for black-screen-free Discord screen sharing.
+- **Graphics Modes:** Automatic, Best quality (dedicated GPU), Battery saver (integrated GPU) and Compatibility (no GPU, for black-screen-free Discord screen sharing).
+- **Picture Enhancement:** Optional sharpening and richer colour, applied on your GPU. Auto mode picks a level for your PC and lowers it if video drops frames. Stream resolution is still set by Crunchyroll.
+- **Winter Theme:** A cold-weather look with optional snowfall while you browse. It never snows over a video.
 - **Cinematic Frameless UI:** A custom, distraction-free interface built specifically for desktop streaming.
-- **Smart Session Restore:** Never lose your place. The app restores your last visited page and remembers your exact window size, position, and maximized state.
+- **Smart Session Restore:** Never lose your place. Turn on "Resume last session" to reopen your last page. The app also remembers your exact window size, position, and maximized state.
 - **Auto-Updates & Security:** Built-in seamless auto-updater and strict domain allowlisting ensures a secure, private experience.
 
 ## Installation
@@ -35,7 +37,7 @@ Are you looking for a dedicated **Crunchyroll desktop app** for Windows? This op
 Getting started with the Crunchyroll Desktop App is easy:
 
 1. Go to the [Releases](https://github.com/yadavnikhil03/Crunchyroll-Desktop-App/releases/latest) page.
-2. Download the latest `.exe` installer (e.g., `Crunchyroll-Desktop-App Setup 1.1.0.exe`).
+2. Download the latest `.exe` installer (e.g., `Crunchyroll-Desktop-App Setup-1.2.0.exe`).
 3. Run the installer. 
 4. Log in to your Crunchyroll account and start watching!
 
@@ -74,6 +76,14 @@ python -m castlabs_evs.vmp sign-pkg release\win-unpacked
 npx electron-builder --win --prepackaged release\win-unpacked
 ```
 
+
+### Publishing a release
+
+Upload these three files from `release\` to the GitHub release **without renaming them**. The auto-updater looks them up by name:
+
+- `Crunchyroll-Desktop-App-Setup-<version>.exe`
+- `Crunchyroll-Desktop-App-Setup-<version>.exe.blockmap`
+- `latest.yml`
 
 ---
 <p align="center">

@@ -49,3 +49,8 @@ const script = `(() => {
 })();`;
 
 webFrame.executeJavaScript(script).catch(() => {});
+
+// Only touch Crunchyroll itself, not sign-in pages on other hosts.
+if (/(^|\.)crunchyroll\.com$/i.test(location.hostname)) {
+  require("./player");
+}

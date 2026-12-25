@@ -1,23 +1,34 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
+const subscribe = (channel) => (callback) => {
+  const listener = (_, ...args) => callback(...args);
+  ipcRenderer.on(channel, listener);
+  return () => ipcRenderer.removeListener(channel, listener);
+};
+
 contextBridge.exposeInMainWorld("electronAPI", {
   window: {
     minimize: () => ipcRenderer.invoke("window:minimize"),
     maximize: () => ipcRenderer.invoke("window:maximize"),
     close: () => ipcRenderer.invoke("window:close"),
     isMaximized: () => ipcRenderer.invoke("window:is-maximized"),
-    onStateChange: (callback) => {
-      const listener = (_, state) => callback(state);
-      ipcRenderer.on("window-state", listener);
-      return () => ipcRenderer.removeListener("window-state", listener);
-    },
+    onStateChange: subscribe("window-state"),
   },
   settings: {
     get: (key) => ipcRenderer.invoke("settings:get", key),
     set: (key, value) => ipcRenderer.invoke("settings:set", key, value),
-    getHardwareAccel: () => ipcRenderer.invoke("settings:get-hardware-accel"),
-    setHardwareAccel: (enabled) =>
-      ipcRenderer.invoke("settings:set-hardware-accel", enabled),
+  },
+  graphics: {
+    getState: () => ipcRenderer.invoke("graphics:get-state"),
+    setMode: (mode) => ipcRenderer.invoke("graphics:set-mode", mode),
+    setPicture: (picture) =>
+      ipcRenderer.invoke("graphics:set-picture", picture),
+    onChange: subscribe("graphics-state"),
+  },
+  appearance: {
+    get: () => ipcRenderer.invoke("appearance:get"),
+    set: (key, enabled) => ipcRenderer.invoke("appearance:set", key, enabled),
+    onChange: subscribe("appearance"),
   },
   app: {
     restart: () => ipcRenderer.invoke("app:restart"),
@@ -25,6 +36,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
     getStartUrl: () => ipcRenderer.invoke("app:get-start-url"),
     setLastUrl: (url) => ipcRenderer.invoke("app:set-last-url", url),
     checkForUpdates: () => ipcRenderer.invoke("app:check-for-updates"),
+    getUpdateState: () => ipcRenderer.invoke("app:get-update-state"),
+    installUpdate: () => ipcRenderer.invoke("app:install-update"),
+    onUpdateState: subscribe("update-state"),
   },
   discord: {
     update: (activity) => ipcRenderer.invoke("discord:update", activity),
@@ -33,6 +47,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   },
   cache: {
     clear: () => ipcRenderer.invoke("cache:clear"),
+    clearAll: () => ipcRenderer.invoke("data:clear-all"),
   },
   shell: {
     openExternal: (url) => ipcRenderer.invoke("shell:open-external", url),
@@ -46,10 +61,6 @@ contextBridge.exposeInMainWorld("electronAPI", {
       ipcRenderer.invoke("view:set-settings-open", isOpen),
     setIsLoading: (isLoading) =>
       ipcRenderer.invoke("view:set-is-loading", isLoading),
-    on: (event, callback) => {
-      const listener = (_, ...args) => callback(...args);
-      ipcRenderer.on(`view:${event}`, listener);
-      return () => ipcRenderer.removeListener(`view:${event}`, listener);
-    },
+    on: (event, callback) => subscribe(`view:${event}`)(callback),
   },
 });
