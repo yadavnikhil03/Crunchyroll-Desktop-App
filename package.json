@@ -30,7 +30,7 @@
     "electronDownload": {
       "mirror": "https://github.com/castlabs/electron-releases/releases/download/v"
     },
-    "afterPack": "scripts/afterPack.js",
+    "afterSign": "scripts/afterSign.js",
     "win": {
       "target": [
         "nsis"

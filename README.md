@@ -66,14 +66,14 @@ npm install
 # Build the React frontend
 npm run build
 
-# Package the app for Windows
-npx electron-builder --win
+# Log in to CastLabs EVS (needed for Widevine signing)
+python -m castlabs_evs.account reauth
 
-# Sign the package (Requires CastLabs EVS)
-python -m castlabs_evs.vmp sign-pkg release\win-unpacked
+# Package, sign and create the installer
+npx electron-builder --win --publish never
 
-# Create the final installer executable
-npx electron-builder --win --prepackaged release\win-unpacked
+# Check the signature before sharing the installer
+python -m castlabs_evs.vmp verify-pkg release\win-unpacked
 ```
 
 
