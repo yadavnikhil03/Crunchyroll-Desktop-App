@@ -33,6 +33,25 @@
   --color-secondary: rgb(235 235 245 / 0.58);
   --color-tertiary: rgb(235 235 245 / 0.34);
   --color-chrome: #0c0c0e;
+  --chrome-bg: var(--color-chrome);
+  --panel-bg: linear-gradient(180deg, #161616 0%, #0a0a0a 100%);
+  --backdrop-bg: linear-gradient(180deg, #0f0f13 0%, #16161a 100%);
+}
+
+/* Winter theme: cold night blues behind the usual orange accent. */
+:root[data-winter="on"] {
+  --color-hairline: rgb(176 214 255 / 0.13);
+  --color-fill: rgb(160 205 255 / 0.065);
+  --color-fill-hover: rgb(160 205 255 / 0.11);
+  --color-secondary: rgb(214 230 248 / 0.66);
+  --color-tertiary: rgb(190 214 240 / 0.52);
+  --chrome-bg: linear-gradient(90deg, #0d1826 0%, #14263a 50%, #0d1826 100%);
+  --panel-bg: linear-gradient(180deg, #14263a 0%, #0b1420 45%, #080d15 100%);
+  --backdrop-bg: linear-gradient(180deg, #0a121d 0%, #1a3048 100%);
+}
+
+.cr-backdrop {
+  background: var(--backdrop-bg);
 }
 
 * {

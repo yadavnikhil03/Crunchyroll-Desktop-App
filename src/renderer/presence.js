@@ -175,7 +175,10 @@ export function contextFromUrl(url) {
   return { activity, track: null };
 }
 
-function episodeLabel(season, episode) {
+function episodeLabel(rawSeason, rawEpisode) {
+  // Structured data may hold these as strings.
+  const season = Number(rawSeason);
+  const episode = Number(rawEpisode);
   const hasSeason = Number.isFinite(season) && season > 0;
   const hasEpisode = Number.isFinite(episode) && episode > 0;
 

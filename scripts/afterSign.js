@@ -1,7 +1,9 @@
 const { execFileSync } = require("child_process");
 const path = require("path");
 
-exports.default = async function afterPack(context) {
+// Widevine signing has to come after electron-builder writes the icon and version
+// into the exe. Doing it in afterPack leaves an invalid signature.
+exports.default = async function afterSign(context) {
   if (process.platform === "linux") return;
 
   const dir = context.appOutDir;

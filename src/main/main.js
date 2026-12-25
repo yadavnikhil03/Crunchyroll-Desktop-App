@@ -1,24 +1,21 @@
 const {
   app,
   BrowserWindow,
+  Menu,
   WebContentsView,
   ipcMain,
   shell,
   screen,
   session,
+  systemPreferences,
   components,
 } = require("electron");
 const path = require("path");
 const { config, isDomainAllowed, isInternalNavigation } = require("./config");
 const settings = require("./settings");
 const discord = require("./discord");
-
-let autoUpdater = null;
-try {
-  autoUpdater = require("electron-updater").autoUpdater;
-} catch {
-  // electron-updater may not be available in dev
-}
+const graphics = require("./graphics");
+const updater = require("./updater");
 
 const BOUNDS_SAVE_DELAY = 400;
 const CR_PARTITION = "persist:crunchyroll";
@@ -34,7 +31,14 @@ const BLOCKED_PERMISSIONS = new Set([
   "idle-detection",
   "display-capture",
   "window-management",
+  "openExternal",
 ]);
+const WIDEVINE_TIMEOUT = 30000;
+const TITLE_BAR_HEIGHT = 48;
+const SETTINGS_WIDTH = 380;
+const DARK = "#0F0F0F";
+const TRANSPARENT = "#00000000";
+const WINTER_MONTHS = [11, 0, 1];
 
 let mainWindow = null;
 let webContentsView = null;
@@ -44,17 +48,17 @@ let isQuitting = false;
 let settingsOpen = false;
 let isLoading = false;
 let discordEnabled = false;
+let htmlFullScreen = false;
+let loadFailed = false;
+let widevineReady = Promise.resolve();
 
-
-const hardwareAccelEnabled = settings.get("hardwareAcceleration", config.hardwareAcceleration);
-if (!hardwareAccelEnabled) {
-  app.disableHardwareAcceleration();
-}
+graphics.applyStartupMode();
 
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
 
 if (!app.requestSingleInstanceLock()) {
-  app.quit();
+  // app.quit() would still run the ready handler and flash a second window.
+  app.exit(0);
 }
 
 function send(channel, ...args) {
@@ -67,18 +71,83 @@ function send(channel, ...args) {
   }
 }
 
+function sendToPage(channel, ...args) {
+  if (appWebContents && !appWebContents.isDestroyed()) {
+    appWebContents.send(channel, ...args);
+  }
+}
+
+function openInBrowser(url) {
+  try {
+    const { protocol } = new URL(url);
+    if (protocol === "https:" || protocol === "http:") shell.openExternal(url);
+  } catch {}
+}
+
+function loadPage(url) {
+  // Failures are reported through did-fail-load.
+  appWebContents.loadURL(url).catch(() => {});
+}
+
+function isWinterOn() {
+  return settings.get(
+    "winterTheme",
+    WINTER_MONTHS.includes(new Date().getMonth()),
+  );
+}
+
+function getAppearance() {
+  const winter = isWinterOn();
+  // Off by default when Windows animations are off, but the user can opt in.
+  const reducedMotion =
+    systemPreferences.getAnimationSettings().prefersReducedMotion;
+  const snowfall = settings.get("snowfall", !reducedMotion);
+  return {
+    winter,
+    snowfall,
+    reducedMotion,
+    snowActive: winter && snowfall && graphics.allowsAnimation(),
+  };
+}
+
+function getPagePrefs() {
+  return {
+    ...graphics.resolvePicture(),
+    snow: getAppearance().snowActive,
+  };
+}
+
+function broadcastPrefs() {
+  send("appearance", getAppearance());
+  send("graphics-state", graphics.getState());
+  sendToPage("cr:prefs", getPagePrefs());
+}
+
+function getWindowState() {
+  if (mainWindow.isFullScreen() || htmlFullScreen) return "fullscreen";
+  return mainWindow.isMaximized() ? "maximized" : "normal";
+}
+
+function syncWindowState() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  send("window-state", getWindowState());
+  updateViewBounds();
+}
+
 function updateViewBounds() {
   if (!mainWindow || mainWindow.isDestroyed() || !webContentsView) return;
 
   const bounds = mainWindow.getContentBounds();
-  const isFullScreen = mainWindow.isFullScreen();
-  const y = isFullScreen ? 0 : 48;
-  const height = Math.max(0, bounds.height - y);
-  const width = Math.max(0, bounds.width - (settingsOpen ? 380 : 0));
-  webContentsView.setBounds({ x: 0, y, width, height });
-  if (typeof webContentsView.setVisible === "function") {
-    webContentsView.setVisible(!isLoading);
-  }
+  const isFullScreen = getWindowState() === "fullscreen";
+  const y = isFullScreen ? 0 : TITLE_BAR_HEIGHT;
+  const panel = settingsOpen && !isFullScreen ? SETTINGS_WIDTH : 0;
+  webContentsView.setBounds({
+    x: 0,
+    y,
+    width: Math.max(0, bounds.width - panel),
+    height: Math.max(0, bounds.height - y),
+  });
+  webContentsView.setVisible(!isLoading);
 }
 
 function restoreBounds() {
@@ -168,29 +237,58 @@ function saveBounds() {
   if (boundsTimer) clearTimeout(boundsTimer);
   boundsTimer = setTimeout(() => {
     boundsTimer = null;
-    if (
-      !mainWindow ||
-      mainWindow.isDestroyed() ||
-      mainWindow.isMinimized() ||
-      mainWindow.isFullScreen()
-    )
-      return;
-    settings.set("windowBounds", mainWindow.getNormalBounds());
-    settings.set("windowMaximized", mainWindow.isMaximized());
+    if (mainWindow && !mainWindow.isDestroyed()) storeBounds();
   }, BOUNDS_SAVE_DELAY);
   boundsTimer.unref?.();
 }
 
+function handleShortcut(event, input) {
+  if (input.type !== "keyDown") return;
+  if (!appWebContents || appWebContents.isDestroyed()) return;
+  const history = appWebContents.navigationHistory;
+  const key = input.key.toLowerCase();
+  const zoom = (level) =>
+    appWebContents.setZoomLevel(Math.min(5, Math.max(-5, level)));
+
+  if (input.alt && key === "arrowleft") {
+    if (history.canGoBack()) history.goBack();
+  } else if (input.alt && key === "arrowright") {
+    if (history.canGoForward()) history.goForward();
+  } else if (key === "f5" || (input.control && key === "r")) {
+    appWebContents.reload();
+  } else if (key === "f11") {
+    mainWindow.setFullScreen(!mainWindow.isFullScreen());
+  } else if (input.control && (key === "=" || key === "+")) {
+    zoom(appWebContents.getZoomLevel() + 0.5);
+  } else if (input.control && key === "-") {
+    zoom(appWebContents.getZoomLevel() - 0.5);
+  } else if (input.control && key === "0") {
+    zoom(0);
+  } else if (input.control && key === "home") {
+    loadPage(config.homeUrl);
+  } else if (
+    !app.isPackaged &&
+    input.control &&
+    input.shift &&
+    key === "i"
+  ) {
+    appWebContents.toggleDevTools();
+  } else {
+    return;
+  }
+  event.preventDefault();
+}
+
 function createWindow() {
+  const bounds = restoreBounds();
   mainWindow = new BrowserWindow({
-    width: 1400,
-    height: 900,
-    center: true,
+    ...bounds,
+    center: bounds.x === undefined,
     minWidth: config.window.minWidth,
     minHeight: config.window.minHeight,
     frame: false,
     titleBarStyle: "hidden",
-    backgroundColor: "#0F0F0F",
+    backgroundColor: DARK,
     icon: path.join(__dirname, "..", "..", "assets", "icon.ico"),
     show: true,
     webPreferences: {
@@ -199,10 +297,15 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: false,
       spellcheck: false,
-      backgroundThrottling: false,
       webviewTag: false,
     },
   });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    openInBrowser(url);
+    return { action: "deny" };
+  });
+  mainWindow.webContents.on("will-navigate", (event) => event.preventDefault());
 
   if (settings.get("windowMaximized", false)) {
     mainWindow.maximize();
@@ -220,104 +323,45 @@ function createWindow() {
       nodeIntegration: false,
       sandbox: false,
       plugins: true,
-      backgroundThrottling: false,
+      // Battery saver lets Chromium idle the page while it is minimized.
+      backgroundThrottling: graphics.isEfficiency(),
       spellcheck: false,
     },
   });
 
   mainWindow.contentView.addChildView(webContentsView);
   appWebContents = webContentsView.webContents;
+  // Lets the loading screen underneath show until the first page is ready.
+  webContentsView.setBackgroundColor(TRANSPARENT);
 
   appWebContents.setWindowOpenHandler(({ url }) => {
-    if (isDomainAllowed(url)) {
-      appWebContents.loadURL(url);
-    } else {
-      shell.openExternal(url);
-    }
+    if (isInternalNavigation(url)) return { action: "deny" };
+    if (isDomainAllowed(url)) loadPage(url);
+    else openInBrowser(url);
     return { action: "deny" };
   });
 
   appWebContents.on("will-navigate", (event, url) => {
     if (!isDomainAllowed(url)) {
       event.preventDefault();
+      openInBrowser(url);
     }
   });
 
-  appWebContents.on("before-input-event", (event, input) => {
-    if (input.type !== "keyDown") return;
-    const history = appWebContents.navigationHistory;
-    const key = input.key;
-    const keyLower = key.toLowerCase();
-
-    // Navigation: Alt+Left / Alt+Right
-    if (input.alt && key === "ArrowLeft") {
-      if (history.canGoBack()) history.goBack();
-      event.preventDefault();
-    } else if (input.alt && key === "ArrowRight") {
-      if (history.canGoForward()) history.goForward();
-      event.preventDefault();
-    }
-    // Reload: F5 / Ctrl+R
-    else if (key === "F5" || (input.control && keyLower === "r")) {
-      appWebContents.reload();
-      event.preventDefault();
-    }
-    // Fullscreen: F11
-    else if (key === "F11") {
-      if (mainWindow) mainWindow.setFullScreen(!mainWindow.isFullScreen());
-      event.preventDefault();
-    }
-    // Zoom: Ctrl+Plus / Ctrl+Minus / Ctrl+0
-    else if (input.control && (key === "=" || key === "+")) {
-      const current = appWebContents.getZoomLevel();
-      appWebContents.setZoomLevel(Math.min(current + 0.5, 5));
-      event.preventDefault();
-    } else if (input.control && key === "-") {
-      const current = appWebContents.getZoomLevel();
-      appWebContents.setZoomLevel(Math.max(current - 0.5, -5));
-      event.preventDefault();
-    } else if (input.control && key === "0") {
-      appWebContents.setZoomLevel(0);
-      event.preventDefault();
-    }
-    // Home: Ctrl+Home
-    else if (input.control && key === "Home") {
-      appWebContents.loadURL(config.homeUrl);
-      event.preventDefault();
-    }
-    else if (!input.control && !input.alt && !input.meta) {
-      const isMediaKey = [" ", "f", "m", "arrowleft", "arrowright", "arrowup", "arrowdown"].includes(keyLower);
-      if (isMediaKey) {
-        appWebContents.executeJavaScript(`
-          (function() {
-            if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return false;
-            const video = document.querySelector('video');
-            if (!video) return false;
-            
-            switch('${keyLower}') {
-              case ' ': video.paused ? video.play() : video.pause(); return true;
-              case 'f': document.fullscreenElement ? document.exitFullscreen() : video.requestFullscreen(); return true;
-              case 'm': video.muted = !video.muted; return true;
-              case 'arrowleft': video.currentTime = Math.max(0, video.currentTime - 10); return true;
-              case 'arrowright': video.currentTime = Math.min(video.duration || 0, video.currentTime + 10); return true;
-              case 'arrowup': video.volume = Math.min(1, video.volume + 0.1); return true;
-              case 'arrowdown': video.volume = Math.max(0, video.volume - 0.1); return true;
-            }
-            return false;
-          })();
-        `).then((handled) => {
-        }).catch(() => {});
-      }
-    }
-  });
+  appWebContents.on("before-input-event", handleShortcut);
+  mainWindow.webContents.on("before-input-event", handleShortcut);
 
   configureCrunchyrollSession(appWebContents.session);
 
   const relay = (eventStr, ...args) => send(`view:${eventStr}`, ...args);
 
-  appWebContents.on("did-navigate", (e, url) => relay("did-navigate", { url }));
+  appWebContents.on("did-navigate", (e, url) => {
+    loadFailed = false;
+    relay("did-navigate", { url });
+  });
   appWebContents.on("did-navigate-in-page", (e, url, isMainFrame) => {
     relay("did-navigate-in-page", { url, isMainFrame });
+    if (isMainFrame) sendToPage("cr:navigated");
   });
   appWebContents.on("media-started-playing", () =>
     relay("media-started-playing"),
@@ -326,46 +370,49 @@ function createWindow() {
   appWebContents.on(
     "did-fail-load",
     (e, errorCode, errorDescription, validatedURL, isMainFrame) => {
+      if (isMainFrame && errorCode !== -3) {
+        loadFailed = true;
+        webContentsView?.setBackgroundColor(TRANSPARENT);
+      }
       relay("did-fail-load", { errorCode, errorDescription, isMainFrame });
     },
   );
   appWebContents.on("dom-ready", () => {
+    // Pages on other hosts (sign-in) expect the usual white canvas.
+    const url = appWebContents.getURL();
+    if (/^https?:/i.test(url) && !loadFailed) {
+      webContentsView.setBackgroundColor(
+        /^https?:\/\/([^/]+\.)?crunchyroll\.com(\/|$)/i.test(url)
+          ? DARK
+          : "#FFFFFF",
+      );
+    }
     relay("dom-ready");
   });
-  appWebContents.on("enter-html-full-screen", () =>
-    relay("enter-html-full-screen"),
-  );
-  appWebContents.on("leave-html-full-screen", () =>
-    relay("leave-html-full-screen"),
-  );
-  appWebContents.on("render-process-gone", () => relay("render-process-gone"));
+  const setHtmlFullScreen = (value) => {
+    htmlFullScreen = value;
+    syncWindowState();
+  };
+  appWebContents.on("enter-html-full-screen", () => setHtmlFullScreen(true));
+  appWebContents.on("leave-html-full-screen", () => setHtmlFullScreen(false));
+  appWebContents.on("render-process-gone", () => {
+    setHtmlFullScreen(false);
+    relay("render-process-gone");
+  });
 
   mainWindow.once("ready-to-show", () => {
     mainWindow.show();
     updateViewBounds();
   });
 
-  mainWindow.on("maximize", () => {
-    send("window-state", "maximized");
-    saveBounds();
-    updateViewBounds();
-  });
-
-  mainWindow.on("unmaximize", () => {
-    send("window-state", "normal");
-    saveBounds();
-    updateViewBounds();
-  });
-
-  mainWindow.on("enter-full-screen", () => {
-    send("window-state", "fullscreen");
-    updateViewBounds();
-  });
-
-  mainWindow.on("leave-full-screen", () => {
-    send("window-state", mainWindow.isMaximized() ? "maximized" : "normal");
-    updateViewBounds();
-  });
+  for (const event of ["maximize", "unmaximize"]) {
+    mainWindow.on(event, () => {
+      syncWindowState();
+      saveBounds();
+    });
+  }
+  mainWindow.on("enter-full-screen", syncWindowState);
+  mainWindow.on("leave-full-screen", syncWindowState);
 
   mainWindow.on("resize", () => {
     saveBounds();
@@ -386,14 +433,7 @@ function createWindow() {
   });
 
   mainWindow.on("close", () => {
-    if (boundsTimer) {
-      clearTimeout(boundsTimer);
-      boundsTimer = null;
-    }
-    if (!mainWindow.isMinimized() && !mainWindow.isFullScreen()) {
-      settings.set("windowBounds", mainWindow.getNormalBounds());
-      settings.set("windowMaximized", mainWindow.isMaximized());
-    }
+    storeBounds();
     settings.flush();
   });
 
@@ -411,18 +451,6 @@ function createWindow() {
   updateViewBounds();
 }
 
-app.on("web-contents-created", (_, contents) => {
-  if (contents === mainWindow?.webContents) {
-    contents.setWindowOpenHandler(({ url }) => {
-      if (isDomainAllowed(url)) shell.openExternal(url);
-      return { action: "deny" };
-    });
-    contents.on("will-navigate", (event) => {
-      event.preventDefault();
-    });
-  }
-});
-
 ipcMain.handle("view:scrape", async (_, script) => {
   if (appWebContents && !appWebContents.isDestroyed()) {
     try {
@@ -438,10 +466,11 @@ ipcMain.handle("view:reload", () => {
   }
 });
 
-ipcMain.handle("view:load-url", (_, url) => {
-  if (appWebContents && !appWebContents.isDestroyed()) {
-    appWebContents.loadURL(url);
-  }
+ipcMain.handle("view:load-url", async (_, url) => {
+  if (typeof url !== "string" || !isDomainAllowed(url)) return;
+  // Pages opened before the CDM is registered cannot play protected video.
+  await widevineReady;
+  if (appWebContents && !appWebContents.isDestroyed()) loadPage(url);
 });
 
 ipcMain.handle("view:insert-css", (_, css) => {
@@ -451,8 +480,12 @@ ipcMain.handle("view:insert-css", (_, css) => {
 });
 
 ipcMain.handle("view:set-settings-open", (_, isOpen) => {
+  if (settingsOpen === isOpen) return;
   settingsOpen = isOpen;
   updateViewBounds();
+  // Keyboard input (Escape, Tab) should follow what the user is looking at.
+  if (isOpen) mainWindow?.webContents.focus();
+  else appWebContents?.focus();
 });
 
 ipcMain.handle("view:set-is-loading", (_, loading) => {
@@ -485,17 +518,48 @@ ipcMain.handle("settings:set", (_, key, value) => {
   settings.set(key, value);
 });
 
-ipcMain.handle("settings:get-hardware-accel", () =>
-  settings.get("hardwareAcceleration", config.hardwareAcceleration),
-);
+ipcMain.handle("graphics:get-state", () => graphics.getState());
 
-ipcMain.handle("settings:set-hardware-accel", (_, enabled) => {
-  settings.set("hardwareAcceleration", enabled === true);
-  settings.flush();
+ipcMain.handle("graphics:set-mode", (_, mode) => {
+  if (graphics.MODES.includes(mode)) {
+    settings.set("graphicsMode", mode);
+    settings.flush();
+  }
+  return graphics.getState();
 });
 
-ipcMain.handle("app:restart", () => {
+ipcMain.handle("graphics:set-picture", (_, picture) => {
+  if (graphics.PICTURE_MODES.includes(picture)) {
+    settings.set("pictureMode", picture);
+    broadcastPrefs();
+  }
+  return graphics.getState();
+});
+
+ipcMain.handle("appearance:get", () => getAppearance());
+
+ipcMain.handle("appearance:set", (_, key, enabled) => {
+  if (key === "winterTheme" || key === "snowfall") {
+    settings.set(key, enabled === true);
+    broadcastPrefs();
+  }
+  return getAppearance();
+});
+
+ipcMain.handle("cr:get-prefs", () => getPagePrefs());
+
+function storeBounds() {
+  clearTimeout(boundsTimer);
+  boundsTimer = null;
+  if (mainWindow.isMinimized() || mainWindow.isFullScreen()) return;
+  settings.set("windowBounds", mainWindow.getNormalBounds());
+  settings.set("windowMaximized", mainWindow.isMaximized());
+}
+
+ipcMain.handle("app:restart", async () => {
+  if (mainWindow) storeBounds();
   settings.flush();
+  await discord.shutdown();
   app.relaunch();
   app.exit(0);
 });
@@ -551,85 +615,47 @@ ipcMain.handle("discord:set-enabled", async (_, enabled) => {
   }
 });
 
+// Keeps cookies and local storage, so the user stays signed in.
 ipcMain.handle("cache:clear", async () => {
   try {
     const ses = session.fromPartition(CR_PARTITION);
-    await ses.clearStorageData();
     await ses.clearCache();
+    await ses.clearStorageData({
+      storages: ["shadercache", "cachestorage", "serviceworkers"],
+    });
     return true;
   } catch {
     return false;
   }
 });
 
-ipcMain.handle("shell:open-external", (_, url) => {
-  if (typeof url !== "string") return;
-  let protocol;
+ipcMain.handle("data:clear-all", async () => {
   try {
-    ({ protocol } = new URL(url));
+    const ses = session.fromPartition(CR_PARTITION);
+    await ses.clearStorageData();
+    await ses.clearCache();
+    if (appWebContents && !appWebContents.isDestroyed()) {
+      loadPage(config.homeUrl);
+    }
+    return true;
   } catch {
-    return;
-  }
-  if (protocol === "https:" || protocol === "http:") {
-    shell.openExternal(url);
+    return false;
   }
 });
 
-let updateCheckPromise = null;
+ipcMain.handle("shell:open-external", (_, url) => openInBrowser(url));
 
-function checkForUpdates(manual = false) {
-  if (!autoUpdater) return Promise.resolve({ status: "unavailable" });
+ipcMain.handle("app:check-for-updates", () => updater.check());
+ipcMain.handle("app:get-update-state", () => updater.getState());
+ipcMain.handle("app:install-update", () => updater.install());
 
-  if (updateCheckPromise) return updateCheckPromise;
-
-  autoUpdater.autoDownload = false;
-
-  updateCheckPromise = new Promise((resolve) => {
-    const onUpdateAvailable = () => {
-      cleanup();
-      autoUpdater.downloadUpdate().catch(() => {});
-      resolve({ status: "available" });
-    };
-    const onUpdateNotAvailable = () => {
-      cleanup();
-      resolve({ status: "up-to-date" });
-    };
-    const onError = (err) => {
-      cleanup();
-      if (err && err.message && err.message.includes("404")) {
-        resolve({ status: "up-to-date" });
-      } else {
-        resolve({ status: "error", error: err ? err.message : "Unknown error" });
-      }
-    };
-
-    const cleanup = () => {
-      autoUpdater.off("update-available", onUpdateAvailable);
-      autoUpdater.off("update-not-available", onUpdateNotAvailable);
-      autoUpdater.off("error", onError);
-      updateCheckPromise = null;
-    };
-
-    autoUpdater.once("update-available", onUpdateAvailable);
-    autoUpdater.once("update-not-available", onUpdateNotAvailable);
-    autoUpdater.once("error", onError);
-
-    try {
-      if (manual) {
-        autoUpdater.checkForUpdates();
-      } else {
-        autoUpdater.checkForUpdatesAndNotify();
-      }
-    } catch (err) {
-      cleanup();
-      resolve({ status: "error", error: err ? err.message : "Unknown error" });
-    }
-  });
-
-  return updateCheckPromise;
-}
-
-ipcMain.handle("app:check-for-updates", () => checkForUpdates(true));
+app.on("child-process-gone", (_, details) => {
+  if (details.type !== "GPU" || details.reason === "clean-exit") return;
+  if (graphics.recordGpuCrash()) {
+    console.error("GPU keeps crashing; next launch uses compatibility mode.");
+    send("graphics-state", graphics.getState());
+  }
+});
 
 app.on("second-instance", () => {
   if (!mainWindow) return;
@@ -638,10 +664,19 @@ app.on("second-instance", () => {
 });
 
 app.whenReady().then(async () => {
+  // The default menu's hidden shortcuts reload the app shell or close it.
+  if (process.platform !== "darwin") Menu.setApplicationMenu(null);
   configureCrunchyrollSession(session.fromPartition(CR_PARTITION));
-  await ensureWidevine();
+  // The first run downloads Widevine, so show the window while that happens.
+  widevineReady = Promise.race([
+    ensureWidevine(),
+    new Promise((resolve) => setTimeout(resolve, WIDEVINE_TIMEOUT)),
+  ]);
   createWindow();
-  checkForUpdates();
+  updater.init((state) => send("update-state", state));
+  updater.check();
+  await graphics.detectGpu();
+  broadcastPrefs();
 });
 
 app.on("before-quit", async (event) => {

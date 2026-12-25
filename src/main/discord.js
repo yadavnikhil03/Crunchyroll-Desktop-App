@@ -5,6 +5,8 @@ const UPDATE_INTERVAL = 15000;
 const TIMESTAMP_TOLERANCE = 10000;
 const MAX_TIMESTAMP = 2147483647000;
 const TEXT_LIMIT = 128;
+const RECONNECT_DELAY = 30000;
+const SHUTDOWN_TIMEOUT = 1500;
 const REPO_URL = "https://github.com/yadavnikhil03/Crunchyroll-Desktop-App";
 
 let client = null;
@@ -14,9 +16,11 @@ let pending = null;
 let applied = null;
 let flushTimer = null;
 let lastSentAt = 0;
+let reconnectTimer = null;
 
 function text(value) {
-  return typeof value === "string" && value.trim()
+  // Discord rejects the whole activity if a field is under two characters.
+  return typeof value === "string" && value.trim().length > 1
     ? value.trim().slice(0, TEXT_LIMIT)
     : null;
 }
@@ -29,8 +33,8 @@ function timestamp(value) {
 
 function buildActivity(activity) {
   const payload = {
-    details: activity.details,
-    state: activity.state,
+    details: activity.details ?? undefined,
+    state: activity.state ?? undefined,
     largeImageKey: "crunchyroll_logo",
     largeImageText: "Crunchyroll-Desktop-App",
     smallImageKey: "smallcrunchyroll_logo",
@@ -80,31 +84,43 @@ function schedule() {
   flushTimer.unref?.();
 }
 
+// Discord may be closed, or be started or restarted after this app.
+function scheduleReconnect(appId, failed) {
+  if (client !== failed || reconnectTimer) return;
+  ready = false;
+  pending = pending ?? applied;
+  applied = null;
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    connect(appId);
+  }, RECONNECT_DELAY);
+  reconnectTimer.unref?.();
+}
+
+function connect(appId) {
+  const current = new RPC.Client({ transport: "ipc" });
+  client = current;
+
+  current.on("ready", () => {
+    if (client !== current) return;
+    ready = true;
+    pending = pending ?? {
+      details: "Browsing Crunchyroll",
+      state: "Just opened the app",
+    };
+    flush();
+  });
+
+  current.on("disconnected", () => scheduleReconnect(appId, current));
+  current
+    .login({ clientId: appId })
+    .catch(() => scheduleReconnect(appId, current));
+}
+
 function init(appId) {
-  try {
-    client = new RPC.Client({ transport: "ipc" });
-    launchedAt = Date.now();
-
-    client.on("ready", () => {
-      ready = true;
-      if (!pending)
-        pending = {
-          details: "Browsing Crunchyroll",
-          state: "Just opened the app",
-        };
-      flush();
-    });
-
-    client.on("disconnected", () => {
-      ready = false;
-    });
-
-    client.login({ clientId: appId }).catch(() => {
-      ready = false;
-    });
-  } catch {
-    client = null;
-  }
+  if (client) return;
+  launchedAt = Date.now();
+  connect(appId);
 }
 
 function updatePresence(activity) {
@@ -125,25 +141,28 @@ function updatePresence(activity) {
 }
 
 async function shutdown() {
-  if (flushTimer) {
-    clearTimeout(flushTimer);
-    flushTimer = null;
-  }
+  clearTimeout(flushTimer);
+  clearTimeout(reconnectTimer);
+  flushTimer = null;
+  reconnectTimer = null;
   if (!client) return;
 
   const current = client;
+  const wasReady = ready;
   client = null;
   ready = false;
   pending = null;
   applied = null;
+  if (!wasReady) return;
 
-  try {
-    await current.clearActivity();
-  } catch {}
-
-  try {
-    await current.destroy();
-  } catch {}
+  // A hung Discord must not keep this app from quitting.
+  await Promise.race([
+    (async () => {
+      await current.clearActivity();
+      await current.destroy();
+    })().catch(() => {}),
+    new Promise((resolve) => setTimeout(resolve, SHUTDOWN_TIMEOUT)),
+  ]);
 }
 
 module.exports = { init, updatePresence, shutdown };
