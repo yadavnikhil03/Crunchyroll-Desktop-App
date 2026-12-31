@@ -1,6 +1,6 @@
 {
   "name": "Crunchyroll-Desktop-App",
-  "version": "1.2.0",
+  "version": "2.0.0",
   "description": "Unofficial Crunchyroll Desktop App",
   "author": "Nikhil Yadav",
   "license": "MIT",
@@ -26,6 +26,12 @@
       "assets/**/*",
       "config.json"
     ],
+    "extraResources": [
+      {
+        "from": "assets/icon.ico",
+        "to": "icon-eyecatch.ico"
+      }
+    ],
     "electronDist": "node_modules/electron/dist",
     "electronDownload": {
       "mirror": "https://github.com/castlabs/electron-releases/releases/download/v"
@@ -36,7 +42,7 @@
         "nsis"
       ],
       "artifactName": "${productName}-Setup-${version}.${ext}",
-      "icon": "assets/icon-256.png"
+      "icon": "assets/icon.ico"
     },
     "nsis": {
       "oneClick": false,

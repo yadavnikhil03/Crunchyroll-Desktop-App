@@ -16,6 +16,10 @@ const settings = require("./settings");
 const discord = require("./discord");
 const graphics = require("./graphics");
 const updater = require("./updater");
+const eyecatch = require("./eyecatch");
+const stage = require("./stage");
+const taskbar = require("./taskbar");
+const { getCard } = require("../shared/cards");
 
 const BOUNDS_SAVE_DELAY = 400;
 const CR_PARTITION = "persist:crunchyroll";
@@ -35,7 +39,8 @@ const BLOCKED_PERMISSIONS = new Set([
 ]);
 const WIDEVINE_TIMEOUT = 30000;
 const TITLE_BAR_HEIGHT = 48;
-const SETTINGS_WIDTH = 380;
+const SETTINGS_WIDTH = 400;
+const POINTER_INTERVAL = 100;
 const DARK = "#0F0F0F";
 const TRANSPARENT = "#00000000";
 const WINTER_MONTHS = [11, 0, 1];
@@ -50,7 +55,10 @@ let isLoading = false;
 let discordEnabled = false;
 let htmlFullScreen = false;
 let loadFailed = false;
+let pointerTimer = null;
+let videoPlaying = false;
 let widevineReady = Promise.resolve();
+let widevinePending = false;
 
 graphics.applyStartupMode();
 
@@ -98,22 +106,26 @@ function isWinterOn() {
 
 function getAppearance() {
   const winter = isWinterOn();
-  // Off by default when Windows animations are off, but the user can opt in.
   const reducedMotion =
     systemPreferences.getAnimationSettings().prefersReducedMotion;
-  const snowfall = settings.get("snowfall", !reducedMotion);
+  const snowfall = settings.get("snowfall", false) === true;
   return {
     winter,
     snowfall,
     reducedMotion,
     snowActive: winter && snowfall && graphics.allowsAnimation(),
+    pageCat: settings.get("pageCat", true) === true,
   };
 }
 
 function getPagePrefs() {
+  const { snowActive, pageCat, winter, reducedMotion } = getAppearance();
   return {
     ...graphics.resolvePicture(),
-    snow: getAppearance().snowActive,
+    snow: snowActive,
+    cat: pageCat
+      ? { winter, animate: !reducedMotion && !graphics.isEfficiency() }
+      : null,
   };
 }
 
@@ -136,18 +148,47 @@ function syncWindowState() {
 
 function updateViewBounds() {
   if (!mainWindow || mainWindow.isDestroyed() || !webContentsView) return;
+  webContentsView.setBounds(getPageBounds());
+  webContentsView.setVisible(!isLoading);
+  stage.layout();
+}
 
+function getPageBounds() {
   const bounds = mainWindow.getContentBounds();
   const isFullScreen = getWindowState() === "fullscreen";
   const y = isFullScreen ? 0 : TITLE_BAR_HEIGHT;
   const panel = settingsOpen && !isFullScreen ? SETTINGS_WIDTH : 0;
-  webContentsView.setBounds({
+  return {
     x: 0,
     y,
     width: Math.max(0, bounds.width - panel),
     height: Math.max(0, bounds.height - y),
+  };
+}
+
+function sendNavState() {
+  if (!appWebContents || appWebContents.isDestroyed()) return;
+  const history = appWebContents.navigationHistory;
+  send("nav-state", {
+    canGoBack: history.canGoBack(),
+    canGoForward: history.canGoForward(),
   });
-  webContentsView.setVisible(!isLoading);
+}
+
+// The cat in the title bar watches the pointer, which is usually over the
+// Crunchyroll page where the title bar cannot see it.
+function trackPointer() {
+  let last = null;
+  clearInterval(pointerTimer);
+  if (getAppearance().reducedMotion) return;
+  pointerTimer = setInterval(() => {
+    if (videoPlaying || !mainWindow?.isFocused() || htmlFullScreen) return;
+    const point = screen.getCursorScreenPoint();
+    if (last && last.x === point.x && last.y === point.y) return;
+    last = point;
+    const { x, y } = mainWindow.getContentBounds();
+    send("pointer", { x: point.x - x, y: point.y - y });
+  }, POINTER_INTERVAL);
 }
 
 function restoreBounds() {
@@ -245,6 +286,7 @@ function saveBounds() {
 function handleShortcut(event, input) {
   if (input.type !== "keyDown") return;
   if (!appWebContents || appWebContents.isDestroyed()) return;
+  eyecatch.dismiss();
   const history = appWebContents.navigationHistory;
   const key = input.key.toLowerCase();
   const zoom = (level) =>
@@ -281,6 +323,8 @@ function handleShortcut(event, input) {
 
 function createWindow() {
   const bounds = restoreBounds();
+  const card = eyecatch.drawCard();
+  const { color } = getCard(card);
   mainWindow = new BrowserWindow({
     ...bounds,
     center: bounds.x === undefined,
@@ -288,7 +332,7 @@ function createWindow() {
     minHeight: config.window.minHeight,
     frame: false,
     titleBarStyle: "hidden",
-    backgroundColor: DARK,
+    backgroundColor: color,
     icon: path.join(__dirname, "..", "..", "assets", "icon.ico"),
     show: true,
     webPreferences: {
@@ -313,6 +357,7 @@ function createWindow() {
 
   mainWindow.loadFile(
     path.join(__dirname, "..", "..", "dist", "renderer", "index.html"),
+    { query: { color } }, // what shows before the first eyecatch is drawn
   );
 
   webContentsView = new WebContentsView({
@@ -331,8 +376,9 @@ function createWindow() {
 
   mainWindow.contentView.addChildView(webContentsView);
   appWebContents = webContentsView.webContents;
-  // Lets the loading screen underneath show until the first page is ready.
+  // Lets the app shell underneath show until the first page is ready.
   webContentsView.setBackgroundColor(TRANSPARENT);
+  eyecatch.startLaunch(card);
 
   appWebContents.setWindowOpenHandler(({ url }) => {
     if (isInternalNavigation(url)) return { action: "deny" };
@@ -358,14 +404,17 @@ function createWindow() {
   appWebContents.on("did-navigate", (e, url) => {
     loadFailed = false;
     relay("did-navigate", { url });
+    sendNavState();
   });
   appWebContents.on("did-navigate-in-page", (e, url, isMainFrame) => {
     relay("did-navigate-in-page", { url, isMainFrame });
     if (isMainFrame) sendToPage("cr:navigated");
+    sendNavState();
   });
-  appWebContents.on("media-started-playing", () =>
-    relay("media-started-playing"),
-  );
+  appWebContents.on("media-started-playing", () => {
+    eyecatch.videoStarted();
+    relay("media-started-playing");
+  });
   appWebContents.on("media-paused", () => relay("media-paused"));
   appWebContents.on(
     "did-fail-load",
@@ -373,19 +422,21 @@ function createWindow() {
       if (isMainFrame && errorCode !== -3) {
         loadFailed = true;
         webContentsView?.setBackgroundColor(TRANSPARENT);
+        eyecatch.pageFailed();
       }
       relay("did-fail-load", { errorCode, errorDescription, isMainFrame });
     },
   );
   appWebContents.on("dom-ready", () => {
-    // Pages on other hosts (sign-in) expect the usual white canvas.
+    // Pages on other hosts (sign-in) and Cloudflare's "are you human" check
+    // expect the usual white canvas.
     const url = appWebContents.getURL();
     if (/^https?:/i.test(url) && !loadFailed) {
-      webContentsView.setBackgroundColor(
-        /^https?:\/\/([^/]+\.)?crunchyroll\.com(\/|$)/i.test(url)
-          ? DARK
-          : "#FFFFFF",
-      );
+      const isSite =
+        /^https?:\/\/([^/]+\.)?crunchyroll\.com(\/|$)/i.test(url) &&
+        appWebContents.getTitle() !== "Just a moment...";
+      webContentsView.setBackgroundColor(isSite ? DARK : "#FFFFFF");
+      eyecatch.pageReady();
     }
     relay("dom-ready");
   });
@@ -397,6 +448,7 @@ function createWindow() {
   appWebContents.on("leave-html-full-screen", () => setHtmlFullScreen(false));
   appWebContents.on("render-process-gone", () => {
     setHtmlFullScreen(false);
+    eyecatch.pageFailed();
     relay("render-process-gone");
   });
 
@@ -438,6 +490,8 @@ function createWindow() {
   });
 
   mainWindow.on("closed", () => {
+    clearInterval(pointerTimer);
+    eyecatch.setNowPlaying(null);
     mainWindow = null;
     webContentsView = null;
     appWebContents = null;
@@ -449,6 +503,7 @@ function createWindow() {
   }
 
   updateViewBounds();
+  trackPointer();
 }
 
 ipcMain.handle("view:scrape", async (_, script) => {
@@ -462,9 +517,29 @@ ipcMain.handle("view:scrape", async (_, script) => {
 
 ipcMain.handle("view:reload", () => {
   if (appWebContents && !appWebContents.isDestroyed()) {
+    eyecatch.startLaunch();
     appWebContents.reload();
   }
 });
+
+ipcMain.handle("view:navigate", (_, direction) => {
+  if (!appWebContents || appWebContents.isDestroyed()) return;
+  const history = appWebContents.navigationHistory;
+  if (direction === "home") loadPage(config.homeUrl);
+  else if (direction === "back" && history.canGoBack()) history.goBack();
+  else if (direction === "forward" && history.canGoForward()) {
+    history.goForward();
+  }
+});
+
+ipcMain.handle("view:set-now-playing", (_, info) => {
+  videoPlaying = !!info && !info.paused;
+  eyecatch.setNowPlaying(info);
+});
+
+ipcMain.handle("eyecatch:get-album", () => eyecatch.getAlbum());
+
+ipcMain.handle("eyecatch:preview", (_, id) => eyecatch.preview(id));
 
 ipcMain.handle("view:load-url", async (_, url) => {
   if (typeof url !== "string" || !isDomainAllowed(url)) return;
@@ -539,7 +614,7 @@ ipcMain.handle("graphics:set-picture", (_, picture) => {
 ipcMain.handle("appearance:get", () => getAppearance());
 
 ipcMain.handle("appearance:set", (_, key, enabled) => {
-  if (key === "winterTheme" || key === "snowfall") {
+  if (["winterTheme", "snowfall", "pageCat"].includes(key)) {
     settings.set(key, enabled === true);
     broadcastPrefs();
   }
@@ -668,11 +743,30 @@ app.whenReady().then(async () => {
   if (process.platform !== "darwin") Menu.setApplicationMenu(null);
   configureCrunchyrollSession(session.fromPartition(CR_PARTITION));
   // The first run downloads Widevine, so show the window while that happens.
+  widevinePending = true;
   widevineReady = Promise.race([
     ensureWidevine(),
     new Promise((resolve) => setTimeout(resolve, WIDEVINE_TIMEOUT)),
-  ]);
+  ]).then(() => {
+    widevinePending = false;
+  });
+  eyecatch.init({
+    getWindow: () => mainWindow,
+    getBounds: getPageBounds,
+    getAppearance,
+    isInstallingVideo: () => widevinePending,
+    canShowBreak: () =>
+      !!mainWindow &&
+      mainWindow.isVisible() &&
+      !mainWindow.isMinimized() &&
+      !settingsOpen &&
+      !isLoading,
+    onRemoved: () => {
+      if (!settingsOpen) appWebContents?.focus();
+    },
+  });
   createWindow();
+  if (app.isPackaged) taskbar.refreshPins();
   updater.init((state) => send("update-state", state));
   updater.check();
   await graphics.detectGpu();

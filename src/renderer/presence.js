@@ -187,6 +187,27 @@ function episodeLabel(rawSeason, rawEpisode) {
   return null;
 }
 
+// What the title bar and the break card show about the current episode.
+export function nowPlayingFromPage(data) {
+  if (data?.kind !== "watch" || !(data.series || data.title)) return null;
+  const season = Number(data.season);
+  const episode = Number(data.episode);
+  const label = [
+    season > 0 && `Season ${season}`,
+    episode > 0 && `Episode ${episode}`,
+  ].filter(Boolean);
+  return {
+    series: data.series,
+    title: data.title === data.series ? null : data.title,
+    short: episodeLabel(data.season, data.episode),
+    label: label.join(", ") || null,
+    position: data.video?.position ?? 0,
+    duration: data.video?.duration ?? null,
+    // Until the player exists there is nothing to pause.
+    paused: !!data.video?.duration && data.video.paused,
+  };
+}
+
 export function activityFromPage(data) {
   if (!data || !data.kind) return null;
 

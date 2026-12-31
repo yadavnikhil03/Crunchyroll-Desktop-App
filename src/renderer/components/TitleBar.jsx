@@ -1,237 +1,211 @@
-import { memo } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import Snow from "./Snow";
+import { CatHead } from "../art/Cat";
 
-const styles = {
-  bar: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    height: 48,
-    flexShrink: 0,
-    background: "var(--chrome-bg)",
-    boxShadow: "inset 0 -0.5px 0 rgb(255 255 255 / 0.06)",
-    WebkitAppRegion: "drag",
-    userSelect: "none",
-    position: "relative",
-    isolation: "isolate",
-  },
-  left: {
-    display: "flex",
-    alignItems: "center",
-    gap: 6,
-    paddingLeft: 16,
-    position: "relative",
-    WebkitAppRegion: "no-drag",
-  },
-  right: {
-    display: "flex",
-    alignItems: "center",
-    gap: 8,
-    paddingRight: 16,
-    position: "relative",
-    WebkitAppRegion: "no-drag",
-  },
-  title: {
-    position: "absolute",
-    left: "50%",
-    transform: "translateX(-50%)",
-    display: "flex",
-    alignItems: "center",
-    gap: 10,
-    pointerEvents: "none",
-  },
-  brand: {
-    fontFamily: "var(--font-sans)",
-    fontSize: 13,
-    fontWeight: 590,
-    letterSpacing: "0.01em",
-    background: "linear-gradient(90deg, #F47521 0%, #ff9c5a 100%)",
-    WebkitBackgroundClip: "text",
-    WebkitTextFillColor: "transparent",
-    filter: "drop-shadow(0px 2px 4px rgba(244, 117, 33, 0.2))",
-  },
-  brandSuffix: {
-    fontFamily: "var(--font-sans)",
-    fontSize: 12,
-    fontWeight: 500,
-    letterSpacing: "0.02em",
-    color: "var(--color-secondary)",
-  },
-  button: (round) => ({
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    width: 32,
-    height: 32,
-    borderRadius: round ? "50%" : "var(--radius-control)",
-    background: "transparent",
-    border: "none",
-    color: "var(--color-secondary)",
-    cursor: "pointer",
-    transition: "background 200ms ease, color 200ms ease, box-shadow 200ms ease",
-  }),
-};
+const CAT = { x: 34, y: 34 };
+const REACH = { x: 15, y: 12 };
 
-const neutralHover = {
-  onMouseEnter: (e) =>
-    Object.assign(e.currentTarget.style, {
-      background: "var(--color-fill-hover)",
-      color: "#fff",
-    }),
-  onMouseLeave: (e) =>
-    Object.assign(e.currentTarget.style, {
-      background: "transparent",
-      color: "var(--color-secondary)",
-    }),
-};
-
-const dangerHover = {
-  onMouseEnter: (e) =>
-    Object.assign(e.currentTarget.style, {
-      background: "#e81123",
-      color: "#fff",
-      boxShadow: "0 2px 8px rgba(232, 17, 35, 0.4)",
-    }),
-  onMouseLeave: (e) =>
-    Object.assign(e.currentTarget.style, {
-      background: "transparent",
-      color: "var(--color-secondary)",
-      boxShadow: "none",
-    }),
-};
-
-function SettingsIcon() {
+function Icon({ d, size = 18, width = 2 }) {
   return (
     <svg
-      width="16"
-      height="16"
+      width={size}
+      height={size}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth={width}
       strokeLinecap="round"
       strokeLinejoin="round"
+      aria-hidden="true"
     >
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+      <path d={d} />
     </svg>
   );
 }
 
-function MinimizeIcon() {
+const ICONS = {
+  back: "M15 5 L8 12 L15 19",
+  forward: "M9 5 L16 12 L9 19",
+  settings:
+    "M4 7 H11 M17 7 H20 M4 17 H7 M13 17 H20 M14 4 A3 3 0 1 0 14 10 A3 3 0 1 0 14 4 M10 14 A3 3 0 1 0 10 20 A3 3 0 1 0 10 14",
+  minimize: "M5 12 H19",
+  maximize: "M6 6 H18 V18 H6 Z",
+  restore: "M5 9 H15 V19 H5 Z M9 9 V5 H19 V15 H15",
+  close: "M6 6 L18 18 M18 6 L6 18",
+};
+
+// Catch looks at the pointer while you browse, watches the video while it
+// plays, and dozes when it is paused. Clicking takes you home.
+function CatButton({ nowPlaying, troubled }) {
+  const ref = useRef(null);
+  const [happy, setHappy] = useState(false);
+  const playing = !!nowPlaying && !nowPlaying.paused;
+  const dozing = !!nowPlaying?.paused || troubled;
+
+  useEffect(() => {
+    const look = (x, y) => {
+      ref.current?.style.setProperty("--look-x", x.toFixed(1));
+      ref.current?.style.setProperty("--look-y", y.toFixed(1));
+    };
+    if (playing) {
+      look(11, REACH.y);
+      return undefined;
+    }
+    return window.electronAPI.window.onPointer(({ x, y }) => {
+      const dx = x - CAT.x;
+      const dy = y - CAT.y;
+      const distance = Math.hypot(dx, dy) || 1;
+      const pull = Math.min(1, distance / 90);
+      look((dx / distance) * REACH.x * pull, (dy / distance) * REACH.y * pull);
+    });
+  }, [playing]);
+
+  useEffect(() => {
+    if (!happy) return undefined;
+    const timer = setTimeout(() => setHappy(false), 700);
+    return () => clearTimeout(timer);
+  }, [happy]);
+
   return (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
+    <button
+      ref={ref}
+      className="cat-button"
+      title="Crunchyroll home"
+      aria-label="Crunchyroll home"
+      onClick={() => {
+        setHappy(true);
+        window.electronAPI.view.navigate("home");
+      }}
     >
-      <line x1="1" y1="6" x2="11" y2="6" />
-    </svg>
-  );
-}
-
-function MaximizeIcon({ isMaximized }) {
-  if (isMaximized) {
-    return (
-      <svg
-        width="12"
-        height="12"
-        viewBox="0 0 12 12"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      >
-        <rect x="3.5" y="1.5" width="7" height="7" rx="1" />
-        <rect x="1.5" y="3.5" width="7" height="7" rx="1" />
+      <svg viewBox="-215 -250 430 365" aria-hidden="true">
+        <CatHead
+          happy={happy}
+          lid={happy ? 1 : dozing ? 0.5 : 0}
+          pupil={playing ? 1 : 0.7}
+          blush={false}
+        />
       </svg>
-    );
-  }
-  return (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-    >
-      <rect x="2" y="2" width="8" height="8" rx="1" />
-    </svg>
+    </button>
   );
 }
 
-function CloseIcon() {
+function BarButton({ icon, label, className = "", ...props }) {
   return (
-    <svg
-      width="12"
-      height="12"
-      viewBox="0 0 12 12"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+    <button
+      className={`bar-button ${className}`}
+      title={label}
+      aria-label={label}
+      {...props}
     >
-      <line x1="2.5" y1="2.5" x2="9.5" y2="9.5" />
-      <line x1="9.5" y1="2.5" x2="2.5" y2="9.5" />
-    </svg>
+      <Icon d={ICONS[icon]} />
+    </button>
   );
 }
 
-function TitleBar({ windowState, snow, onSettingsToggle }) {
+function WindowButton({ icon, label, onClick, className = "" }) {
+  return (
+    <button
+      className={`window-button ${className}`}
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+    >
+      <Icon d={ICONS[icon]} size={16} width={1.7} />
+    </button>
+  );
+}
+
+function TitleBar({
+  windowState,
+  snow,
+  nowPlaying,
+  troubled,
+  settingsOpen,
+  onSettingsToggle,
+}) {
+  const [nav, setNav] = useState({ canGoBack: false, canGoForward: false });
+  const [update, setUpdate] = useState({ status: "idle" });
+  const { navigate } = window.electronAPI.view;
   const isMaximized = windowState === "maximized";
 
+  useEffect(() => {
+    window.electronAPI.app.getUpdateState().then(setUpdate);
+    const unsubs = [
+      window.electronAPI.view.onNavState(setNav),
+      window.electronAPI.app.onUpdateState(setUpdate),
+    ];
+    return () => unsubs.forEach((unsub) => unsub());
+  }, []);
+
   return (
-    <div style={styles.bar}>
+    <header className="title-bar">
       {snow && <Snow minFlakes={26} opacity={0.6} />}
-      <div style={styles.left}>
-        <button
+
+      <div className="bar-group">
+        <CatButton nowPlaying={nowPlaying} troubled={troubled} />
+        <BarButton
+          icon="back"
+          label="Back"
+          disabled={!nav.canGoBack}
+          onClick={() => navigate("back")}
+        />
+        <BarButton
+          icon="forward"
+          label="Forward"
+          disabled={!nav.canGoForward}
+          onClick={() => navigate("forward")}
+        />
+      </div>
+
+      {nowPlaying ? (
+        <p className="now-playing">
+          <strong>{nowPlaying.series || nowPlaying.title}</strong>
+          {nowPlaying.short && <span>{nowPlaying.short}</span>}
+          {nowPlaying.series && nowPlaying.title && (
+            <span className="now-playing-title">{nowPlaying.title}</span>
+          )}
+        </p>
+      ) : (
+        <p className="bar-name">
+          Crunchyroll <span>For Desktop</span>
+        </p>
+      )}
+
+      <div className="bar-group is-end">
+        {update.status === "downloaded" && (
+          <button
+            className="update-button"
+            onClick={() => window.electronAPI.app.installUpdate()}
+          >
+            Restart to update
+          </button>
+        )}
+        <BarButton
+          icon="settings"
+          label="Settings"
+          aria-expanded={settingsOpen}
           onClick={onSettingsToggle}
-          title="Settings" aria-label="Settings"
-          style={styles.button(true)}
-          {...neutralHover}
-        >
-          <SettingsIcon />
-        </button>
+        />
+        <div className="window-buttons">
+          <WindowButton
+            icon="minimize"
+            label="Minimize"
+            onClick={() => window.electronAPI.window.minimize()}
+          />
+          <WindowButton
+            icon={isMaximized ? "restore" : "maximize"}
+            label={isMaximized ? "Restore" : "Maximize"}
+            onClick={() => window.electronAPI.window.maximize()}
+          />
+          <WindowButton
+            icon="close"
+            label="Close"
+            className="is-close"
+            onClick={() => window.electronAPI.window.close()}
+          />
+        </div>
       </div>
-
-      <div style={styles.title}>
-        <span style={styles.brand}>Crunchyroll</span>
-        <span style={styles.brandSuffix}>For Desktop</span>
-      </div>
-
-      <div style={styles.right}>
-        <button
-          onClick={() => window.electronAPI.window.minimize()}
-          title="Minimize" aria-label="Minimize"
-          style={styles.button(false)}
-          {...neutralHover}
-        >
-          <MinimizeIcon />
-        </button>
-
-        <button
-          onClick={() => window.electronAPI.window.maximize()}
-          title={isMaximized ? "Restore" : "Maximize"}
-          style={styles.button(false)}
-          {...neutralHover}
-        >
-          <MaximizeIcon isMaximized={isMaximized} />
-        </button>
-
-        <button
-          onClick={() => window.electronAPI.window.close()}
-          title="Close" aria-label="Close"
-          style={styles.button(false)}
-          {...dangerHover}
-        >
-          <CloseIcon />
-        </button>
-      </div>
-    </div>
+    </header>
   );
 }
 
