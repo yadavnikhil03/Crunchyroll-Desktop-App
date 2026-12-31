@@ -7,7 +7,7 @@
   <meta name="description" content="Free, open-source Crunchyroll desktop app for Windows PC. Watch anime in its own window with GPU picture enhancement, shortcuts and Discord status. Unofficial.">
   <link rel="canonical" href="https://yadavnikhil03.github.io/Crunchyroll-Desktop-App/">
   <link rel="icon" type="image/png" href="./assets/icon.png">
-  <meta name="theme-color" content="#e9f0f5">
+  <meta name="theme-color" content="#ff7391">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="Crunchyroll Desktop App (Unofficial)">
   <meta property="og:title" content="Crunchyroll Desktop App for Windows (Unofficial)">
@@ -17,9 +17,7 @@
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&display=swap">
+  <link rel="preload" href="./assets/fonts/dela-gothic-one.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css">
   <script type="application/ld+json">
 {
@@ -38,7 +36,7 @@
       "description": "Free, open-source Crunchyroll desktop app for Windows PC. Watch anime in its own window with GPU picture enhancement, shortcuts and Discord status. Unofficial.",
       "applicationCategory": "MultimediaApplication",
       "operatingSystem": "Windows",
-      "softwareVersion": "1.2.0",
+      "softwareVersion": "2.0.0",
       "downloadUrl": "https://github.com/yadavnikhil03/Crunchyroll-Desktop-App/releases/latest",
       "screenshot": "https://yadavnikhil03.github.io/Crunchyroll-Desktop-App/assets/crunchyroll-desktop-app-windows.webp",
       "license": "https://github.com/yadavnikhil03/Crunchyroll-Desktop-App/blob/main/LICENSE",
@@ -63,6 +61,14 @@
           "acceptedAnswer": {
             "@type": "Answer",
             "text": "No. It is a free, open-source project made by a fan, Nikhil Yadav. It is not affiliated with or endorsed by Crunchyroll. It opens the real Crunchyroll website in its own window."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What is an eyecatch?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The short illustrated card anime shows on TV just before and after an ad break. Version 2.0, the Eyecatch special version, opens with one and shows one when you leave a video paused."
           }
         },
         {
@@ -120,41 +126,46 @@
   </script>
 </head>
 <body>
-  <header class="top">
-    <b><img src="./assets/icon.png" alt="" width="28" height="28"> Unofficial fan project</b>
-    <a href="#graphics">Graphics</a>
-    <a href="#install">Install</a>
-    <a href="#questions">Questions</a>
-    <a href="https://github.com/yadavnikhil03/Crunchyroll-Desktop-App">GitHub</a>
-  </header>
-
   <main>
-  <section class="opening">
-    <h1>Crunchyroll desktop app for Windows</h1>
-    <div class="offer">
+  <section class="hero">
+    <div class="hero-words">
+      <h1>Crunchyroll desktop app for Windows</h1>
+      <p>Free, open source, unofficial and made by a fan. Version 2.0 is a special version:</p>
+      <div class="edition"><svg class="wordmark " viewBox="20 -800 5610 1080" role="img" aria-label="Eyecatch" fill="currentColor"><g class="wordmark-letter" style="--i:0"><path d="M276 -183Q656 -185 827 -194Q820 -153 818 -110Q817 -66 817 0H40Q48 -194 48 -363Q48 -532 40 -726H817V-545H276V-449Q324 -448 418 -448Q577 -448 747 -454V-282Q577 -288 418 -288Q324 -288 276 -287Z"></path></g><g class="wordmark-letter" style="--i:1"><path d="M1565 -546 1542 -488Q1447 -235 1343 0Q1289 120 1187 192Q1085 265 931 262Q912 179 900 132Q887 86 867 39Q922 52 970 52Q1048 52 1094 19Q1058 -88 1009 -211Q960 -334 867 -546H1104Q1116 -496 1137 -430Q1158 -364 1179 -303Q1185 -284 1198 -246Q1212 -207 1220 -181L1246 -260Q1321 -477 1335 -546Z"></path></g><g class="wordmark-letter" style="--i:2"><path d="M2134 -250H1808Q1816 -206 1848 -178Q1879 -151 1937 -151Q1979 -151 2016 -168Q2053 -184 2075 -214Q2142 -181 2253 -143Q2222 -73 2140 -32Q2059 10 1928 10Q1758 10 1676 -68Q1595 -147 1595 -275Q1595 -400 1676 -478Q1757 -556 1928 -556Q2030 -556 2105 -522Q2180 -488 2220 -428Q2260 -367 2260 -289Q2260 -263 2258 -250ZM1815 -334H2051Q2039 -366 2012 -386Q1985 -405 1942 -405Q1892 -405 1860 -386Q1828 -367 1815 -334Z"></path></g><g class="wordmark-letter" style="--i:3"><path d="M2656 -160Q2689 -160 2715 -172Q2741 -185 2763 -210Q2848 -177 2962 -153Q2929 -76 2850 -33Q2772 10 2647 10Q2480 10 2400 -68Q2320 -146 2320 -273Q2320 -400 2400 -478Q2480 -556 2647 -556Q2772 -556 2850 -513Q2929 -470 2962 -393Q2873 -374 2763 -336Q2741 -361 2715 -374Q2689 -386 2656 -386Q2596 -386 2566 -355Q2535 -324 2533 -273Q2535 -222 2566 -191Q2596 -160 2656 -160Z"></path></g><g class="wordmark-letter" style="--i:4"><path d="M3678 -166Q3678 -132 3686 -118Q3694 -104 3718 -98L3714 -4Q3682 1 3658 3Q3635 5 3596 5Q3510 5 3482 -34Q3454 -72 3454 -132V-157Q3425 -75 3370 -35Q3314 5 3228 5Q3128 5 3078 -35Q3027 -75 3027 -154Q3027 -219 3070 -256Q3113 -293 3203 -307Q3127 -361 3051 -401Q3111 -477 3188 -516Q3265 -556 3375 -556Q3529 -556 3604 -490Q3678 -423 3678 -285ZM3236 -312Q3296 -319 3386 -319Q3423 -319 3438 -328Q3453 -337 3453 -351Q3453 -363 3438 -372Q3423 -380 3396 -380Q3345 -380 3306 -363Q3267 -346 3236 -312ZM3454 -236V-262Q3430 -250 3401 -244Q3372 -237 3331 -231L3295 -225Q3239 -214 3239 -187Q3239 -158 3291 -158Q3347 -158 3392 -180Q3437 -201 3454 -236Z"></path><path transform="translate(2997 0)" d="M96 -450 L104 -706 Q108 -746 142 -722 L322 -540 Q200 -520 96 -450 Z M640 -450 L632 -706 Q628 -746 594 -722 L414 -540 Q540 -520 640 -450 Z"></path></g><g class="wordmark-letter" style="--i:5"><path d="M4231 -367Q4139 -373 4063 -376L4062 -270Q4062 -216 4086 -186Q4109 -155 4169 -155Q4192 -155 4213 -159Q4209 -122 4209 -84Q4209 -66 4211 -2Q4167 6 4137 8Q4107 10 4059 10Q3942 10 3894 -46Q3845 -103 3845 -204L3846 -373Q3799 -371 3748 -367V-544Q3800 -544 3836 -577Q3872 -610 3879 -656H4151Q4100 -586 4038 -544H4231Z"></path></g><g class="wordmark-letter" style="--i:6"><path d="M4617 -160Q4650 -160 4676 -172Q4702 -185 4724 -210Q4809 -177 4923 -153Q4890 -76 4812 -33Q4733 10 4608 10Q4441 10 4361 -68Q4281 -146 4281 -273Q4281 -400 4361 -478Q4441 -556 4608 -556Q4733 -556 4812 -513Q4890 -470 4923 -393Q4834 -374 4724 -336Q4702 -361 4676 -374Q4650 -386 4617 -386Q4557 -386 4526 -355Q4496 -324 4494 -273Q4496 -222 4526 -191Q4557 -160 4617 -160Z"></path></g><g class="wordmark-letter" style="--i:7"><path d="M5388 0Q5394 -147 5394 -271Q5394 -315 5372 -341Q5351 -367 5318 -367Q5283 -367 5258 -333Q5234 -299 5234 -240L5233 -242Q5233 -79 5237 0H4998Q5006 -144 5006 -390Q5006 -636 4998 -780H5236L5237 -472L5236 -419Q5260 -489 5308 -522Q5355 -556 5415 -556Q5475 -556 5519 -530Q5563 -503 5586 -458Q5608 -413 5608 -357V-213Q5608 -80 5613 0Z"></path></g></svg></div>
       <a class="button" href="https://github.com/yadavnikhil03/Crunchyroll-Desktop-App/releases/latest">Download for Windows</a>
-      <p>Crunchyroll in its own window, without the tabs and toolbars. Free, open source and made by a fan.</p>
     </div>
-    <img class="window" src="./assets/crunchyroll-desktop-app-windows.webp" width="1391" height="896" fetchpriority="high" alt="The Crunchyroll desktop app on Windows, showing the Crunchyroll home page in a frameless window">
+    <svg class="hero-cat" viewBox="-300 -250 600 382" aria-hidden="true"><g><path d="M-202 44 C-207 4 -203 -40 -190 -78 L-184 -214 C-183 -236 -160 -244 -143 -229 L-68 -158 C-26 -170 26 -170 68 -158 L143 -229 C160 -244 183 -236 184 -214 L190 -78 C203 -40 207 4 202 44 C194 132 112 172 0 172 C-112 172 -194 132 -202 44 Z" fill="#3d2a80"></path><path d="M-166 -112 L-162 -190 L-112 -140 Q-146 -132 -166 -112 Z" fill="#ff7391"></path><path d="M166 -112 L162 -190 L112 -140 Q146 -132 166 -112 Z" fill="#ff7391"></path><path d="M-202 44 C-194 132 -112 172 0 172 C112 172 194 132 202 44 C178 104 100 136 0 136 C-100 136 -178 104 -202 44 Z" fill="#2b1c61"></path><path d="M-128 -104 L-104 -122 L-94 -104 L-66 -130 L-52 -108 L-18 -136 L-6 -110 L24 -136 L40 -110 L70 -130 L84 -106 L106 -121 L128 -102 L100 -92 L82 -96 L62 -88 L38 -96 L16 -88 L-8 -96 L-32 -88 L-54 -95 L-76 -86 L-98 -93 Z" fill="#6a52bd"></path><path d="M-14 -160 C-26 -204 -4 -232 34 -236 C18 -220 14 -204 20 -192 C32 -204 48 -206 60 -202 C40 -192 30 -178 28 -158 Z" fill="#3d2a80"></path><g transform="translate(-92 14)"><g transform="scale(-1 1)" class=""><g class="eye-open"><defs><clipPath id="_R_t_c"><path d="M-60 4 C-60 -40 -34 -64 2 -64 C38 -64 60 -40 60 2 C60 42 34 64 0 64 C-34 64 -60 42 -60 4 Z"></path></clipPath><linearGradient id="_R_t_g" x1="0" y1="0" x2="0" y2="1"><stop offset="0.05" stop-color="#a84a00"></stop><stop offset="0.5" stop-color="#ffb01f"></stop><stop offset="1" stop-color="#ffe98a"></stop></linearGradient></defs><g clip-path="url(#_R_t_c)"><rect x="-70" y="-70" width="140" height="140" fill="#fff"></rect><rect x="-70" y="-70" width="140" height="34" fill="#cfc6f0"></rect><g transform="scale(-1 1)"><g transform="translate(0 0)"><g class="eye-look"><ellipse rx="49" ry="58" fill="#a84a00"></ellipse><ellipse rx="44" ry="53" fill="url(#_R_t_g)"></ellipse><path d="M-34 22 A36 36 0 0 0 34 22 A44 34 0 0 1 -34 22 Z" fill="#fff" opacity="0.55"></path><ellipse class="eye-pupil" rx="26.200000000000003" ry="36.8" fill="#160c30"></ellipse><ellipse cx="-18" cy="-24" rx="15" ry="18" fill="#fff"></ellipse><circle cx="20" cy="22" r="7" fill="#fff"></circle></g></g></g></g><path d="M-64 2 C-66 -44 -38 -74 2 -75 C36 -75 56 -58 64 -34 L92 -52 C84 -22 72 -8 59 0 C56 -34 34 -56 0 -57 C-34 -56 -52 -34 -52 -2 Z" fill="#160c30"></path></g><path class="eye-shut" opacity="0" d="M-56 0 Q0 46 58 -6" stroke="#160c30" stroke-width="14" stroke-linecap="round" fill="none"></path></g></g><g transform="translate(92 14)"><g class=""><g class="eye-open"><defs><clipPath id="_R_11_c"><path d="M-60 4 C-60 -40 -34 -64 2 -64 C38 -64 60 -40 60 2 C60 42 34 64 0 64 C-34 64 -60 42 -60 4 Z"></path></clipPath><linearGradient id="_R_11_g" x1="0" y1="0" x2="0" y2="1"><stop offset="0.05" stop-color="#0a4c93"></stop><stop offset="0.5" stop-color="#2fb8ea"></stop><stop offset="1" stop-color="#b4f6ff"></stop></linearGradient></defs><g clip-path="url(#_R_11_c)"><rect x="-70" y="-70" width="140" height="140" fill="#fff"></rect><rect x="-70" y="-70" width="140" height="34" fill="#cfc6f0"></rect><g><g transform="translate(0 0)"><g class="eye-look"><ellipse rx="49" ry="58" fill="#0a4c93"></ellipse><ellipse rx="44" ry="53" fill="url(#_R_11_g)"></ellipse><path d="M-34 22 A36 36 0 0 0 34 22 A44 34 0 0 1 -34 22 Z" fill="#fff" opacity="0.55"></path><ellipse class="eye-pupil" rx="26.200000000000003" ry="36.8" fill="#160c30"></ellipse><ellipse cx="-18" cy="-24" rx="15" ry="18" fill="#fff"></ellipse><circle cx="20" cy="22" r="7" fill="#fff"></circle></g></g></g></g><path d="M-64 2 C-66 -44 -38 -74 2 -75 C36 -75 56 -58 64 -34 L92 -52 C84 -22 72 -8 59 0 C56 -34 34 -56 0 -57 C-34 -56 -52 -34 -52 -2 Z" fill="#160c30"></path></g><path class="eye-shut" opacity="0" d="M-56 0 Q0 46 58 -6" stroke="#160c30" stroke-width="14" stroke-linecap="round" fill="none"></path></g></g><g stroke="#ff7391" stroke-width="6" stroke-linecap="round"><path d="M-156 98 l10 -16 M-136 104 l10 -16 M-116 108 l10 -16"></path><path d="M106 108 l10 -16 M126 104 l10 -16 M146 98 l10 -16"></path></g><path d="M-11 72 Q0 66 11 72 Q8 84 0 87 Q-8 84 -11 72 Z" fill="#ff7391"></path><path d="M-26 92 Q-13 110 0 92 Q13 110 26 92" stroke="#160c30" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"></path></g><g transform="translate(-238 92) scale(0.72)"><path d="M-58 90 V-8 C-58 -48 -34 -64 0 -64 C34 -64 58 -48 58 -8 V90 Z" fill="#3d2a80"></path><path d="M-20 -30 V2 M20 -30 V2" stroke="#2b1c61" stroke-width="9" stroke-linecap="round"></path></g><g transform="translate(238 92) scale(0.72)"><path d="M-58 90 V-8 C-58 -48 -34 -64 0 -64 C34 -64 58 -48 58 -8 V90 Z" fill="#3d2a80"></path><path d="M-20 -30 V2 M20 -30 V2" stroke="#2b1c61" stroke-width="9" stroke-linecap="round"></path></g></svg>
   </section>
 
-  <section class="pair">
-    <h2>Your anime, out of the browser</h2>
-    <p>The app opens the real Crunchyroll website, so your watchlist, history and subscription are all there after you sign in. Protected video plays through Widevine, the same system browsers use. The window remembers its size and position, and can reopen the page you were on.</p>
+  <section class="cards" id="cards">
+    <h2>This version opens like an episode</h2>
+    <p>An eyecatch is the card anime shows on either side of an ad break. Version 2.0 starts with one, then a cat's pupil opens and Crunchyroll is behind it. There are eight, and some only come out in season.</p>
+    <ul>
+      <li><img src="./assets/cards/peek.webp" width="960" height="540" loading="lazy" alt=""><b>Peekaboo</b> <span>Any day</span></li>
+      <li><img src="./assets/cards/stare.webp" width="960" height="540" loading="lazy" alt=""><b>Stare-down</b> <span>Any day</span></li>
+      <li><img src="./assets/cards/zoom.webp" width="960" height="540" loading="lazy" alt=""><b>Zoomies</b> <span>Any day</span></li>
+      <li><img src="./assets/cards/midnight.webp" width="960" height="540" loading="lazy" alt=""><b>Lights out</b> <span>Late at night</span></li>
+      <li><img src="./assets/cards/hanami.webp" width="960" height="540" loading="lazy" alt=""><b>Petal</b> <span>March to May</span></li>
+      <li><img src="./assets/cards/hanabi.webp" width="960" height="540" loading="lazy" alt=""><b>Fireworks</b> <span>June to August</span></li>
+      <li><img src="./assets/cards/tsukimi.webp" width="960" height="540" loading="lazy" alt=""><b>Moon viewing</b> <span>September to November</span></li>
+      <li><img src="./assets/cards/kotatsu.webp" width="960" height="540" loading="lazy" alt=""><b>Under the kotatsu</b> <span>Winter</span></li>
+    </ul>
   </section>
 
-  <section class="night split">
+  <section class="split">
+    <div>
+      <h2>Went to get snacks?</h2>
+      <p>Leave a video paused for a minute and a half and an eyecatch takes over, with the episode you're on and how much is left. Move the mouse and you're back where you stopped.</p>
+    </div>
+    <img src="./assets/break-card.webp" width="1400" height="860" loading="lazy" alt="A break card with the show's title, the episode and the minutes left, next to an excited cartoon cat">
+  </section>
+
+  <section class="split is-flipped" id="picture">
     <div>
       <h2>Cleaner lines, richer colour</h2>
-      <p>Version 1.2 can enhance the picture on your graphics card while you watch. Crunchyroll still decides the stream resolution. This changes how it looks on your screen.</p>
-      <h3>Sharp</h3>
-      <p>Crisper line art with a little more colour. Best on a dedicated GPU.</p>
-      <h3>Vivid</h3>
-      <p>Colour and contrast only, so it stays light on integrated graphics.</p>
-      <h3>Auto</h3>
-      <p>Picks one for your PC and steps down if the video starts dropping frames.</p>
+      <p>The app can sharpen line art and enrich colour on your graphics card while you watch. Auto picks a level for your PC and steps down if the video starts dropping frames. Crunchyroll still decides the stream resolution.</p>
     </div>
-    <img src="./assets/graphics-settings.webp" width="371" height="538" loading="lazy" alt="Graphics settings with Automatic, Best quality, Battery saver and Compatibility modes, and picture enhancement below">
+    <img class="is-tall" src="./assets/graphics-settings.webp" width="400" height="812" loading="lazy" alt="Settings, with an album of eyecatches, picture enhancement and graphics modes. Switches are drawn as eyes that open and close">
   </section>
 
   <section id="graphics">
@@ -188,12 +199,11 @@
 
   <section class="pair">
     <h2>Discord knows what you're watching</h2>
-    <p>Rich Presence shows the series, episode and time left on your Discord profile. It reconnects by itself if you open Discord later. If you'd rather keep a guilty pleasure private, switch it off in Settings.</p>
-  </section>
-
-  <section class="pair">
+    <p>Your profile shows the series, episode and time left. If you'd rather keep a guilty pleasure private, switch it off in Settings.</p>
+    <h2>Still your Crunchyroll</h2>
+    <p>The app opens the real website, so your watchlist, history and subscription are all there after you sign in. Protected video plays through Widevine, the same system browsers use.</p>
     <h2>Dressed for winter</h2>
-    <p>From December to February the app turns a cold night blue, with light snowfall while you browse. It never snows over a video, and it stays off in Battery saver. You can turn it on or off all year.</p>
+    <p>From December to February the window turns a cold night blue. Turn on snowfall in Settings if you want it, and it never snows over a video.</p>
   </section>
 
   <section class="install" id="install">
@@ -211,6 +221,10 @@
     <details>
       <summary>Is this the official Crunchyroll app?</summary>
       <p>No. It is a free, open-source project made by a fan, Nikhil Yadav. It is not affiliated with or endorsed by Crunchyroll. It opens the real Crunchyroll website in its own window.</p>
+    </details>
+    <details>
+      <summary>What is an eyecatch?</summary>
+      <p>The short illustrated card anime shows on TV just before and after an ad break. Version 2.0, the Eyecatch special version, opens with one and shows one when you leave a video paused.</p>
     </details>
     <details>
       <summary>Do I need a Crunchyroll account?</summary>
@@ -252,8 +266,22 @@ npm start</code></pre>
   </main>
 
   <footer>
-    <p>Not affiliated with or endorsed by Crunchyroll. Crunchyroll and the artwork shown belong to their owners.</p>
+    <p>Not affiliated with or endorsed by Crunchyroll, which is a trademark of its owner.</p>
     <p>Made by <a href="https://github.com/yadavnikhil03">Nikhil Yadav</a>.</p>
   </footer>
+
+  <script>
+    // The cat watches your pointer.
+    const cat = document.querySelector(".hero-cat");
+    addEventListener("pointermove", ({ clientX, clientY }) => {
+      const box = cat.getBoundingClientRect();
+      const dx = clientX - (box.left + box.width / 2);
+      const dy = clientY - (box.top + box.height * 0.7);
+      const distance = Math.hypot(dx, dy) || 1;
+      const pull = Math.min(1, distance / 200);
+      cat.style.setProperty("--look-x", `${(dx / distance) * 15 * pull}px`);
+      cat.style.setProperty("--look-y", `${(dy / distance) * 12 * pull}px`);
+    }, { passive: true });
+  </script>
 </body>
 </html>

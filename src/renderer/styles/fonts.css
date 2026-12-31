@@ -1,0 +1,20 @@
+/* Both families are SIL OFL 1.1. Licences sit next to the files. */
+@font-face {
+  font-family: "Dela Gothic One";
+  src: url("../fonts/dela-gothic-one.woff2") format("woff2");
+  font-weight: 400;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "M PLUS 2";
+  src: url("../fonts/m-plus-2.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-display: block;
+}
+
+:root {
+  --font-display: "Dela Gothic One", "Yu Gothic UI", "Segoe UI Black", sans-serif;
+  --font-body: "M PLUS 2", "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI",
+    sans-serif;
+}

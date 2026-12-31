@@ -2,13 +2,24 @@ const path = require("path");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 const MiniCssExtractPlugin = require("mini-css-extract-plugin");
 
+const page = (chunk, filename) =>
+  new HtmlWebpackPlugin({
+    template: `./src/renderer/${filename}`,
+    filename,
+    chunks: [chunk],
+    minify: { collapseWhitespace: true, removeComments: true },
+  });
+
 module.exports = {
   mode: "production",
   devtool: false,
-  entry: "./src/renderer/index.jsx",
+  entry: {
+    app: "./src/renderer/index.jsx",
+    stage: "./src/renderer/stage/index.jsx",
+  },
   output: {
     path: path.resolve(__dirname, "dist/renderer"),
-    filename: "bundle.js",
+    filename: "[name].js",
     assetModuleFilename: "assets/[name][ext]",
     clean: true,
   },
@@ -43,22 +54,16 @@ module.exports = {
         use: [MiniCssExtractPlugin.loader, "css-loader", "postcss-loader"],
       },
       {
-        test: /\.(png|jpg|svg|ico)$/,
+        test: /\.(png|jpg|svg|ico|woff2)$/,
         type: "asset/resource",
       },
     ],
   },
   plugins: [
-    new HtmlWebpackPlugin({
-      template: "./src/renderer/index.html",
-      filename: "index.html",
-      minify: {
-        collapseWhitespace: true,
-        removeComments: true,
-      },
-    }),
+    page("app", "index.html"),
+    page("stage", "stage.html"),
     new MiniCssExtractPlugin({
-      filename: "styles.css",
+      filename: "[name].css",
     }),
   ],
   performance: {

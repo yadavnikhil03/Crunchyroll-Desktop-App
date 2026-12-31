@@ -1,8 +1,13 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import TitleBar from "./components/TitleBar";
 import SettingsPanel from "./components/SettingsPanel";
-import Snow from "./components/Snow";
-import { PAGE_SCRAPE_JS, contextFromUrl, activityFromPage } from "./presence";
+import ErrorScreen from "./components/ErrorScreen";
+import {
+  PAGE_SCRAPE_JS,
+  contextFromUrl,
+  activityFromPage,
+  nowPlayingFromPage,
+} from "./presence";
 
 const SCRAPE_DELAY = 2000;
 const WATCH_POLL_INTERVAL = 10000;
@@ -18,6 +23,9 @@ const SCROLLBAR_CSS = `
 
 const OFFLINE_ERRORS =
   /ERR_(INTERNET_DISCONNECTED|NAME_NOT_RESOLVED|NETWORK_CHANGED|ADDRESS_UNREACHABLE)/;
+
+// The colour of the first eyecatch, so the window opens on it.
+const FIRST_COLOR = new URLSearchParams(window.location.search).get("color");
 
 function describeError(code) {
   if (OFFLINE_ERRORS.test(code)) {
@@ -35,9 +43,9 @@ function describeError(code) {
 export default function App() {
   const [windowState, setWindowState] = useState("normal");
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [startUrl, setStartUrl] = useState(null);
+  const [nowPlaying, setNowPlaying] = useState(null);
   const [appearance, setAppearance] = useState({
     winter: false,
     snowfall: false,
@@ -50,16 +58,23 @@ export default function App() {
   const trackedUrlRef = useRef(null);
   const failedRef = useRef(false);
 
+  const showNowPlaying = useCallback((info) => {
+    setNowPlaying(info);
+    window.electronAPI.view.setNowPlaying(info);
+  }, []);
+
   const scrapePresence = useCallback(async () => {
     const url = trackedUrlRef.current;
     try {
       const raw = await window.electronAPI.view.scrape(PAGE_SCRAPE_JS);
       // The page may have changed while the script ran.
       if (!raw || url !== trackedUrlRef.current) return;
-      const activity = activityFromPage(JSON.parse(raw));
+      const data = JSON.parse(raw);
+      const activity = activityFromPage(data);
       if (activity) window.electronAPI.discord.update(activity);
+      showNowPlaying(nowPlayingFromPage(data));
     } catch {}
-  }, []);
+  }, [showNowPlaying]);
 
   const trackPage = useCallback(
     (url) => {
@@ -69,6 +84,7 @@ export default function App() {
       clearTimeout(scrapeTimerRef.current);
       clearInterval(pollTimerRef.current);
       pollTimerRef.current = null;
+      showNowPlaying(null);
 
       const { activity, track } = contextFromUrl(url);
       window.electronAPI.discord.update(activity);
@@ -84,7 +100,7 @@ export default function App() {
         }
       }, SCRAPE_DELAY);
     },
-    [scrapePresence],
+    [scrapePresence, showNowPlaying],
   );
 
   const rememberUrl = useCallback((url) => {
@@ -126,7 +142,6 @@ export default function App() {
       on("dom-ready", () => {
         // A failed load still produces a dom-ready for its blank error page.
         if (failedRef.current) return;
-        setLoading(false);
         setLoadError(null);
         window.electronAPI.view.insertCSS(SCROLLBAR_CSS).catch(() => {});
       }),
@@ -146,7 +161,6 @@ export default function App() {
       on("did-fail-load", ({ errorCode, errorDescription, isMainFrame }) => {
         if (!isMainFrame || errorCode === -3) return;
         failedRef.current = true;
-        setLoading(false);
         setLoadError(describeError(errorDescription));
       }),
       on("render-process-gone", () =>
@@ -179,74 +193,34 @@ export default function App() {
 
   useEffect(() => {
     // Only hide the Crunchyroll view for fatal load errors. Hiding it during
-    // the initial splash (or sizing it to 0x0) breaks Widevine on watch pages.
+    // the opening eyecatch (or sizing it to 0x0) breaks Widevine on watch pages.
     window.electronAPI.view.setIsLoading(!!loadError);
   }, [loadError]);
 
   const retry = useCallback(() => {
     failedRef.current = false;
     setLoadError(null);
-    setLoading(true);
     window.electronAPI.view.reload();
   }, []);
 
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
-
-  const isFullscreen = windowState === "fullscreen";
+  const toggleSettings = useCallback(() => setSettingsOpen((open) => !open), []);
 
   return (
-    <div className="flex flex-col h-screen w-screen bg-cr-dark">
-      {!isFullscreen && (
+    <div className="shell">
+      {windowState !== "fullscreen" && (
         <TitleBar
           windowState={windowState}
           snow={appearance.snowActive}
-          onSettingsToggle={() => setSettingsOpen((open) => !open)}
+          nowPlaying={nowPlaying}
+          troubled={!!loadError}
+          settingsOpen={settingsOpen}
+          onSettingsToggle={toggleSettings}
         />
       )}
 
-      <div className="relative flex-1 overflow-hidden">
-        {loading && !loadError && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center cr-backdrop">
-            {appearance.snowActive && <Snow maxFlakes={70} />}
-            <div className="relative flex flex-col items-center gap-8">
-              <div className="relative flex items-center justify-center w-16 h-16">
-                <div className="absolute w-full h-full border-[3px] border-white/5 rounded-full" />
-                <div className="absolute w-full h-full border-[3px] border-cr-orange border-t-transparent border-l-transparent rounded-full animate-spin" style={{ animationDuration: '1.2s' }} />
-                <div className="absolute w-10 h-10 bg-cr-orange rounded-full opacity-10 animate-pulse" style={{ filter: 'blur(8px)' }} />
-              </div>
-              <span className="text-[#a0a0a0] text-xs font-semibold tracking-[var(--cr-track-eyebrow)] uppercase">
-                Loading Crunchyroll
-              </span>
-            </div>
-          </div>
-        )}
-
-        {loadError && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center cr-backdrop">
-            {appearance.snowActive && <Snow maxFlakes={70} />}
-            <div className="relative flex flex-col items-center gap-5 px-10 py-10 text-center cr-glass rounded-[var(--radius-modal)] shadow-[var(--shadow-raised)]">
-              <div className="w-14 h-14 rounded-full bg-red-500/10 flex items-center justify-center mb-1">
-                <svg className="w-7 h-7 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-                </svg>
-              </div>
-              <div className="space-y-1.5">
-                <h3 className="text-gray-100 text-lg font-semibold tracking-[var(--cr-track-tight)] text-balance">
-                  {loadError.title}
-                </h3>
-                <p className="text-[#888] text-sm max-w-[260px] leading-relaxed text-pretty">
-                  {loadError.message}
-                </p>
-              </div>
-              <button
-                onClick={retry}
-                className="mt-4 px-8 py-2.5 rounded-full bg-cr-orange hover:bg-[#ff8c3a] text-white text-sm font-semibold tracking-wide transition-[color,background-color,box-shadow,transform] duration-300 hover:shadow-[var(--shadow-accent)] hover:-translate-y-0.5 active:translate-y-0 active:shadow-none"
-              >
-                Try Again
-              </button>
-            </div>
-          </div>
-        )}
+      <div className="stage-area" style={{ backgroundColor: FIRST_COLOR }}>
+        {loadError && <ErrorScreen {...loadError} onRetry={retry} />}
 
         <SettingsPanel
           open={settingsOpen}

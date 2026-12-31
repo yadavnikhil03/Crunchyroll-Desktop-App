@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
     close: () => ipcRenderer.invoke("window:close"),
     isMaximized: () => ipcRenderer.invoke("window:is-maximized"),
     onStateChange: subscribe("window-state"),
+    onPointer: subscribe("pointer"),
   },
   settings: {
     get: (key) => ipcRenderer.invoke("settings:get", key),
@@ -29,6 +30,10 @@ contextBridge.exposeInMainWorld("electronAPI", {
     get: () => ipcRenderer.invoke("appearance:get"),
     set: (key, enabled) => ipcRenderer.invoke("appearance:set", key, enabled),
     onChange: subscribe("appearance"),
+  },
+  eyecatch: {
+    getAlbum: () => ipcRenderer.invoke("eyecatch:get-album"),
+    preview: (id) => ipcRenderer.invoke("eyecatch:preview", id),
   },
   app: {
     restart: () => ipcRenderer.invoke("app:restart"),
@@ -55,6 +60,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
   view: {
     scrape: (script) => ipcRenderer.invoke("view:scrape", script),
     reload: () => ipcRenderer.invoke("view:reload"),
+    navigate: (direction) => ipcRenderer.invoke("view:navigate", direction),
+    onNavState: subscribe("nav-state"),
+    setNowPlaying: (info) => ipcRenderer.invoke("view:set-now-playing", info),
     loadUrl: (url) => ipcRenderer.invoke("view:load-url", url),
     insertCSS: (css) => ipcRenderer.invoke("view:insert-css", css),
     setSettingsOpen: (isOpen) =>

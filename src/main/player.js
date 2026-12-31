@@ -1,7 +1,8 @@
 // Runs inside the Crunchyroll page (isolated world): keyboard shortcuts,
-// picture enhancement and the snow overlay.
+// picture enhancement, the snow overlay and the cat in the corner.
 const { ipcRenderer, webFrame } = require("electron");
 const { startSnow } = require("../shared/snow");
+const { startCat } = require("../shared/cat");
 
 const SEEK_SECONDS = 10;
 const VOLUME_STEP = 0.1;
@@ -20,11 +21,13 @@ const MIN_FRAMES = 60;
 const MAX_DROP_RATIO = 0.08;
 const BAD_SAMPLES = 2;
 
-let prefs = { level: "off", adaptive: false, snow: false };
+let prefs = { level: "off", adaptive: false, snow: false, cat: null };
 let ceiling = LEVELS.length - 1;
 let cssKey = null;
 let appliedLevel = "off";
 let snow = null;
+let cat = null;
+let catLook = null;
 let sample = null;
 let badSamples = 0;
 
@@ -228,10 +231,27 @@ function applySnow() {
   snow = { canvas, stop: startSnow(canvas, { opacity: 0.55 }) };
 }
 
+/* ---------- cat ---------- */
+
+// Only on the main site while browsing: not over a video, a sign-in form or
+// Cloudflare's "are you human" check.
+function applyCat() {
+  const allowed =
+    location.hostname === "www.crunchyroll.com" &&
+    !isWatchPage() &&
+    document.title !== "Just a moment...";
+  const look = prefs.cat && allowed ? JSON.stringify(prefs.cat) : null;
+  if (look === catLook && (!cat || cat.host.isConnected)) return;
+  cat?.stop();
+  cat = look ? startCat(prefs.cat) : null;
+  catLook = look;
+}
+
 function apply() {
   if (!document.documentElement) return;
   applyPicture();
   applySnow();
+  applyCat();
 }
 
 function start() {
